@@ -1,0 +1,28 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Consulta del modelo</title><style>*{box-sizing:border-box}html,body{margin:0;height:100%;background:#f8f7f2;color:#27382f;font:16px system-ui}body{display:flex;flex-direction:column}nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 10px;background:#e7ece6}button{padding:6px 12px;border:1px solid #a5b1a9;border-radius:5px;background:white;color:inherit;font:inherit;font-size:14px;cursor:pointer}button[aria-pressed=true]{background:#304d40;color:white}main{flex:1;position:relative;min-height:0}iframe{border:0;width:100%;height:100%;display:block}#status{padding:16px;position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:min(90%,480px);text-align:center}#album{position:absolute;inset:0;overflow:auto;padding:14px}#album img{display:block;margin:0 auto;max-width:100%;max-height:74vh}#album div{text-align:center;margin-bottom:12px}#caption{text-align:center}button:focus-visible{outline:3px solid #306b51}[hidden]{display:none!important}</style></head><body>
+<nav hidden aria-label="Consultar el proyecto"><button id="m">Modelo 3D</button><button id="t">Visita por estaciones</button><button id="v">Ver imágenes</button></nav><main><div id="status" role="status">Abriendo la consulta…</div><iframe title="Visor del proyecto" hidden></iframe><section id="album" hidden><div><button id="antes">Anterior</button> <button id="despues">Siguiente</button></div><img alt=""><p id="caption"></p></section></main>
+<script>
+'use strict';
+const one=x=>document.querySelector(x), statusBox=one('#status'), iframe=one('iframe'),album=one('#album');
+const cache=new Map();let key,requestNumber=0,index=0,mode=0;
+const fotos=[['h','Vista exterior del modelo'],['i','Sección de la torre y escalera'],['j','Nube de puntos del levantamiento'],['e','Fotografía exterior de la visita'],['f','Revoco y pavimento de acceso'],['g','Mampostería y coronación del pretil']];
+async function assetBytes(name){
+ const response=await fetch('datos/'+name+'.bin');if(!response.ok)throw Error('Archivo no disponible');
+ const data=new Uint8Array(await response.arrayBuffer());const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12),additionalData:new TextEncoder().encode(name)},key,data.subarray(12));
+ return new Response(new Blob([decoded]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+function assetURL(name,type){if(!cache.has(name))cache.set(name,assetBytes(name).then(b=>URL.createObjectURL(new Blob([b],{type}))).catch(e=>{cache.delete(name);throw e}));return cache.get(name)}
+async function viewPhoto(){const n=index;const item=fotos[n],url=await assetURL(item[0],'image/jpeg');if(n!==index||mode!==2)return;one('#album img').src=url;one('#album img').alt=item[1];one('#caption').textContent=item[1];statusBox.hidden=true}
+async function consulta(next){
+ const seq=++requestNumber;mode=next;statusBox.textContent='Abriendo…';statusBox.hidden=false;album.hidden=next!==2;iframe.hidden=true;
+ ['#m','#t','#v'].forEach((x,i)=>one(x).setAttribute('aria-pressed',i===next));
+ try{
+ if(next===2){await viewPhoto();return}
+ const url=await assetURL(next===0?'a':'d','text/html;charset=utf-8');if(seq!==requestNumber)return;
+ if(iframe.getAttribute('src')!==url)iframe.src=url;iframe.hidden=false;statusBox.hidden=true;
+ }catch(e){if(seq===requestNumber){statusBox.hidden=false;statusBox.textContent='No se pudo abrir el contenido. Abra el enlace completo en Chrome, Safari o Edge actualizado.'}}
+}
+window.assetURL=assetURL;window.assetBytes=assetBytes;window.consulta=consulta;
+one('#m').onclick=()=>consulta(0);one('#t').onclick=()=>consulta(1);one('#v').onclick=()=>consulta(2);
+one('#antes').onclick=()=>{index=(index+fotos.length-1)%fotos.length;viewPhoto()};one('#despues').onclick=()=>{index=(index+1)%fotos.length;viewPhoto()};
+(async()=>{try{const token=location.hash.slice(1);if(!/^[A-Za-z0-9_-]{22}$/.test(token))throw Error();key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'=='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);await assetURL('h','image/jpeg');one('nav').hidden=false;await consulta(0)}catch(e){statusBox.textContent='Abra el enlace de consulta completo que recibió.'}})();
+</script></body></html>
