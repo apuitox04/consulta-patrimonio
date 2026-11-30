@@ -1,0 +1,74 @@
+const db = new Promise((resolve,reject)=>{
+  const req=indexedDB.open('cuaderno-levantamientos',1);
+  req.onupgradeneeded=()=>{req.result.createObjectStore('projects',{keyPath:'id'}).createIndex('name','name');req.result.createObjectStore('notes',{keyPath:'id'}).createIndex('project','project')};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+});
+async function query(table,action,write=false){
+  const tx=(await db).transaction(table,write?'readwrite':'readonly');
+  return new Promise((resolve,reject)=>{const req=action(tx.objectStore(table));tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error||req.error);tx.onerror=()=>reject(tx.error||req.error)});
+}
+export async function listProjects(){
+  const tx=(await db).transaction('projects'),items=[];const cursor=tx.objectStore('projects').index('name').openKeyCursor();
+  return new Promise((resolve,reject)=>{cursor.onsuccess=()=>{const c=cursor.result;if(!c){resolve(items);return}items.push({id:c.primaryKey,name:c.key});c.continue()};cursor.onerror=()=>reject(cursor.error)});
+}
+export const getProject=id=>query('projects',s=>s.get(id));
+export const notesFor=id=>query('notes',s=>s.index('project').getAll(id));
+export async function importNotes(project,payload,fingerprint,manifest){
+  if(payload.version!==1||payload.modelSha256!==fingerprint||!Array.isArray(payload.observations))throw Error('El cuaderno debe corresponder al mismo archivo GLB.');
+  const seen=new Set((await notesFor(project)).map(n=>n.origin||n.id)),fresh=[];
+  for(const row of payload.observations){
+    const cam=row.camera,id=row.origin||row.id;
+    if(typeof id!=='string'||id.length>200||typeof row.text!=='string'||!row.text.trim()||row.text.length>3000||typeof row.time!=='string'||!Number.isFinite(Date.parse(row.time))||!cam||!vec(cam.eye)||!vec(cam.target)||cam.eye.every((v,i)=>v===cam.target[i])||!Number.isFinite(cam.fov)||cam.fov<10||cam.fov>135||!['eye','orbit'].includes(cam.mode))throw Error('El cuaderno contiene una observación no válida.');
+    if(seen.has(id))continue;seen.add(id);
+    const view=manifest.views.findIndex(v=>v.name===row.station);
+    fresh.push({id:project+':'+id,origin:id,project,text:row.text,time:row.time,view,station:row.station,camera:cam,photo:view>=0&&!!row.photo});
+  }
+  if(fresh.length){const tx=(await db).transaction('notes','readwrite');
+    await new Promise((resolve,reject)=>{for(const n of fresh)tx.objectStore('notes').put(n);tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error)})}
+  return fresh.length;
+}
+export const saveNote=n=>query('notes',s=>s.add(n),true);
+const vec=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
+export function check(manifest){
+  if(manifest.version!==1||typeof manifest.name!=='string'||!manifest.name.trim()||typeof manifest.model!=='string')throw Error('El proyecto requiere versión 1, nombre y modelo.');
+  if(!Array.isArray(manifest.views))throw Error('Falta la lista de vistas.');
+  for(const v of manifest.views){
+    if(typeof v.name!=='string'||!v.name.trim()||!vec(v.eye)||!vec(v.target)||v.eye.every((x,i)=>x===v.target[i]))throw Error('Una vista tiene nombre o coordenadas incorrectos.');
+    if(v.fov!==undefined&&!(Number.isFinite(v.fov)&&v.fov>=10&&v.fov<=135))throw Error('Campo visual fuera del intervalo 10–135 grados.');
+    if(v.photo!==undefined&&(typeof v.photo!=='string'||typeof v.caption!=='string'))throw Error('Cada fotografía requiere una ruta y un pie.');
+  }
+  return manifest;
+}
+export async function importFiles(input,folder){
+  const files=new Map();
+  for(const f of input){const path=folder?f.webkitRelativePath.split('/').slice(1).join('/'):f.name;files.set(path,f)}
+  let manifest;
+  if(folder){if(!files.has('proyecto.json'))throw Error('Selecciona la carpeta que contiene proyecto.json.');manifest=check(JSON.parse(await files.get('proyecto.json').text()))}
+  else {const file=input[0];manifest={version:1,name:file.name.replace(/\.glb$/i,''),model:file.name,views:[]}}
+  const needed=[manifest.model,...manifest.views.map(v=>v.photo).filter(Boolean)];
+  for(const p of needed)if(!files.has(p))throw Error('Falta el archivo '+p);
+  const model=files.get(manifest.model);const header=new DataView(await model.slice(0,12).arrayBuffer());
+  if(header.byteLength<12||header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||header.getUint32(8,true)!==model.size)throw Error('Se requiere un GLB 2.0 íntegro.');
+  const id=crypto.randomUUID();const record={id,name:manifest.name,manifest,files:Object.fromEntries(needed.map(k=>[k,files.get(k)]))};
+  return record;
+}
+export const storeProject=record=>query('projects',s=>s.add(record),true);
+export function localSource(record){return {id:record.id,manifest:record.manifest,read:async name=>record.files[name].arrayBuffer()}}
+export async function linkedSource(token,project){
+  if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(project))throw Error('Código de proyecto no válido.');
+  let aliases={};
+  if(!/^[A-Za-z0-9_-]{22}$/.test(token))throw Error('El enlace no contiene una clave válida.');
+  const raw=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'=='),c=>c.charCodeAt(0));
+  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  async function read(name){
+    if(!/^[a-z0-9_-]+$/.test(name))throw Error('Referencia no válida');
+    const shared=Object.hasOwn(aliases,name);
+    if(shared&&!/^[a-z0-9_-]+$/.test(aliases[name]))throw Error('Referencia de archivo no válida.');
+    const path=shared?'../datos/'+aliases[name]+'.bin':'./casos/'+project+'/'+name+'.bin';
+    const response=await fetch(path);if(!response.ok)throw Error('Falta un archivo del proyecto.');
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:new TextEncoder().encode(shared?aliases[name]:name)},key,bytes.slice(12));
+    return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
+  const manifest=check(JSON.parse(new TextDecoder().decode(await read('ficha'))));aliases=manifest.sharedAssets||{};return {id:'compartido-'+project+'-'+manifest.id,manifest,read};
+}
