@@ -18,6 +18,21 @@ export class SurveyScene{
     for(const event of ['pointerup','pointercancel','lostpointercapture'])this.renderer.domElement.addEventListener(event,()=>this.start=null);
     new ResizeObserver(()=>this.resize()).observe(host);this.resize();
   }
+  cut(percent){
+    this.cutValue=percent;
+    this.renderer.clippingPlanes=percent===null?[]:[new T.Plane(new T.Vector3(0,0,-1),this.box.min.z+(this.box.max.z-this.box.min.z)*percent/100)];
+    this.render();
+  }
+  frame(object){
+    const bounds=new T.Box3().setFromObject(object),center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
+    const dir=new T.Vector3(.55,.28,1).normalize(),right=new T.Vector3().crossVectors(this.camera.up,dir).normalize(),up=new T.Vector3().crossVectors(dir,right);
+    const tan=Math.tan(21*Math.PI/180);let dist=.01;
+    for(const x of [-.5,.5])for(const y of [-.5,.5])for(const z of [-.5,.5]){
+      const p=new T.Vector3(x*size.x,y*size.y,z*size.z);
+      dist=Math.max(dist,p.dot(dir)+1.13*Math.max(Math.abs(p.dot(right))/(tan*this.camera.aspect),Math.abs(p.dot(up))/tan));
+    }
+    this.pose({eye:center.clone().addScaledVector(dir,dist).toArray(),target:center.toArray(),fov:42,mode:'orbit'});
+  }
   render(){this.renderer.render(this.scene,this.camera)}
   resize(){const w=this.host.clientWidth,h=this.host.clientHeight;if(!w||!h)return;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.render()}
   async decode(buffer){
@@ -32,10 +47,7 @@ export class SurveyScene{
     if(!root)return;const resources=new Set();root.traverse(o=>{if(o.geometry)resources.add(o.geometry);for(const m of [].concat(o.material||[])){resources.add(m);for(const v of Object.values(m))if(v?.isTexture)resources.add(v)}});for(const r of resources)r.dispose();
   }
   install(root){if(this.root){this.scene.remove(this.root);this.dispose(this.root)}this.root=root;this.scene.add(root);this.box=new T.Box3().setFromObject(root);this.scale=this.box.getSize(new T.Vector3()).length()||1;this.home()}
-  home(){const target=this.box.getCenter(new T.Vector3());const dir=new T.Vector3(.55,.28,1).normalize();const radius=this.scale*.5;
-    const angle=Math.min(Math.atan(Math.tan(21*Math.PI/180)*this.camera.aspect),21*Math.PI/180);
-    this.pose({eye:target.clone().addScaledVector(dir,radius/Math.sin(angle)*1.05).toArray(),target:target.toArray(),fov:42,mode:'orbit'});
-  }
+  home(){this.frame(this.root)}
   pose(v){this.mode=v.mode==='eye'?'eye':'orbit';this.start=null;this.controls.enabled=this.mode==='orbit';this.camera.fov=v.fov||55;
     const eye=new T.Vector3().fromArray(v.eye),target=new T.Vector3().fromArray(v.target);
     this.photoDistance=eye.distanceTo(target);this.camera.near=Math.max(.001,this.scale/10000);this.camera.far=Math.max(this.scale*40,this.photoDistance*4);
