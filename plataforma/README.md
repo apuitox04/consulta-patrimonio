@@ -1,0 +1,43 @@
+# Cuaderno de levantamiento
+
+Plataforma estática para revisar modelos de distintos trabajos con sus fotografías de campo. Funciona en GitHub Pages o en un servidor HTTP local. Cada proyecto conserva sus vistas y observaciones. El GLB debe ser autocontenido y compatible con el cargador glTF 2.0 incluido. La cámara usa las coordenadas de la escena glTF, con Y hacia arriba.
+
+## Abrir un trabajo
+
+Abre **Proyectos → Abrir modelo GLB** para inspeccionar un archivo. Arrastra sobre la escena para girar y usa la rueda o el gesto de pinza para acercarte. Los proyectos importados permanecen en el navegador y se pueden volver a abrir desde **Proyectos**. Borrar los datos del sitio también elimina esa biblioteca local.
+
+Para asociar fotografías y puntos de vista, coloca `proyecto.json`, el GLB y las fotografías en una carpeta y usa **Importar carpeta de proyecto**. Las rutas del ejemplo son relativas a la carpeta elegida. Las coordenadas son ilustrativas.
+
+```json
+{
+  "version": 1,
+  "name": "Sala de levantamiento",
+  "model": "sala.glb",
+  "views": [
+    {
+      "name": "Acceso",
+      "eye": [1.0, 1.6, 2.0],
+      "target": [1.0, 1.6, 0.0],
+      "fov": 55,
+      "mode": "eye",
+      "photo": "campo/acceso.jpg",
+      "caption": "Acceso desde el patio",
+      "source": "Fotografía de campo. Encuadre aproximado."
+    }
+  ]
+}
+```
+
+`eye` sitúa la cámara y `target` fija su dirección inicial. `fov` es el campo visual vertical en grados. Con `eye` como modo de navegación se puede girar la cabeza y desplazarse en horizontal mediante **Avanzar** y **− Paso**. El desplazamiento es libre y no incluye colisiones ni seguimiento automático de peldaños. Usa `orbit` para girar alrededor del objetivo. El punto de vista se conserva al abrir la fotografía. Para recorrer varios niveles se definen estaciones a las alturas documentadas de cada planta.
+
+## Revisar y compartir observaciones
+
+Elige la vista y ajusta la cámara. **Observaciones → Guardar con este encuadre** registra el texto, la cámara y la referencia fotográfica activa. Al pulsar una observación se recupera ese encuadre. **Exportar observaciones** descarga un JSON que otro revisor puede importar desde ese mismo panel. La aplicación comprueba la huella SHA‑256 del GLB de origen y omite observaciones ya incorporadas. Cuando los dos proyectos definen la misma estación por nombre, se recupera también el vínculo a su fotografía. Los comentarios se comparten mediante ese archivo. No se envían a GitHub.
+
+## Proyectos compartidos por enlace
+
+La dirección `?p=<proyecto>#<clave>` abre un caso cifrado. El navegador descifra sus archivos en memoria. La clave se distribuye en el enlace de revisión. El repositorio público sólo contiene los activos cifrados del caso. Para el desarrollo local, sirve la raíz del repositorio con `python -m http.server 8000` y abre `http://localhost:8000/plataforma/`.
+
+La ficha del proyecto separa las estaciones y las fuentes de los controles de navegación. En Maluenda se reutiliza el modelo publicado para el TFM. La variante GLB descargable aplica transparencia al material de vidrio claro de la presentación para poder ver la escalera detrás del panel. Esta decisión de representación conserva la geometría y las propiedades de los elementos. Las vistas comparativas son aproximadas. El contraste visual por sí solo no establece desviaciones métricas.
+
+Three.js, OrbitControls y GLTFLoader se distribuyen con su licencia MIT en `vendor/LICENSE`. La plataforma se sirve sin servicios de pago ni llamadas a modelos de IA.
