@@ -1,20 +1,73 @@
-import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js';
+import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?consulta=elementos';
 import {webModel} from './material.js';
-import {SurveyScene} from './scene.js';
+import {SurveyScene} from './scene.js?consulta=elementos';
+import {comparison} from './compare.js';
+import {Elements} from './elements.js';
+import {encodeReview,decodeReview} from './review.js';
 const el=id=>document.getElementById(id);
+const compareFrames=comparison(document.querySelector('main'),el('modelSlot'),el('photoSlot'),el('canvas'),el('image'));
 let scene,active,shared,currentView=-1,build=0,picture=0,photoURL=null,showing=false;
 function status(msg){el('notice').textContent=msg;el('notice').hidden=!msg}
 function errorText(e){return e.name==='QuotaExceededError'?'El navegador no tiene espacio para guardar este proyecto.':e.message||'No se pudo completar la operación.'}
-function clearPhoto(){picture++;showing=false;el('image').removeAttribute('src');el('reference').hidden=true;el('photo').textContent='Ver fotografía';el('photo').setAttribute('aria-pressed','false');if(photoURL)URL.revokeObjectURL(photoURL);photoURL=null}
+function clearPhoto(){compareFrames(false);picture++;showing=false;el('image').removeAttribute('src');el('reference').hidden=true;el('photo').textContent='Ver fotografía';el('photo').setAttribute('aria-pressed','false');if(photoURL)URL.revokeObjectURL(photoURL);photoURL=null}
 async function showPhoto(){
   if(showing){clearPhoto();return}const sample=active?.manifest.views[currentView];if(!sample?.photo)return;
   const id=++picture;showing=true;el('photo').setAttribute('aria-pressed','true');el('photo').textContent='Cerrar fotografía';
   try{const bytes=await active.read(sample.photo);if(id!==picture)return;
     photoURL=URL.createObjectURL(new Blob([bytes]));el('image').src=photoURL;await el('image').decode();if(id!==picture)return;
-    el('image').alt=sample.caption;el('caption').textContent=sample.caption;el('origin').textContent=sample.source||'';el('reference').hidden=false;
+    el('image').alt=sample.caption;el('caption').textContent=sample.caption;el('origin').textContent=sample.source||'';el('reference').hidden=false;compareFrames(true);
   }catch(e){if(id===picture){clearPhoto();status('No se pudo abrir la fotografía.')}}}
+let elements=null,solo=false;
+function markElement(id,isolate=false){
+  if(!elements)return;solo=!!(isolate&&elements.items.has(id));elements.mark(id);
+  for(const mesh of elements.meshes)mesh.layers.mask=(!solo||elements.owners.get(mesh)===elements.selected)?elements.initialLayers.get(mesh):0;
+  const item=elements.selected;el('picked').hidden=!item;
+  if(item)el('properties').textContent=[item.title,item.code].filter(Boolean).join(' · ');
+  scene.render();
+}
+function bindSelection(){
+  const canvas=scene.renderer.domElement;let start=null,moved=false;
+  canvas.addEventListener('pointerdown',e=>{if(!e.isPrimary){moved=true;return}start=[e.clientX,e.clientY];moved=false});
+  canvas.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)moved=true});
+  canvas.addEventListener('pointercancel',()=>{start=null});
+  canvas.addEventListener('pointerup',e=>{if(!e.isPrimary||!start||moved)return;start=null;
+    const hit=elements?.hit(e);if(hit)markElement(hit.id,solo);
+  });
+}
+function search(){
+  const list=el('results');list.replaceChildren();const matches=elements.find(el('term').value);
+  el('matches').textContent=matches.length>60?'Mostrando 60 de '+matches.length+' piezas. Escribe para acotar.':matches.length+' piezas';
+  for(const item of matches.slice(0,60))button(list,[item.title,item.code,item.level].filter(Boolean).join(' · '),()=>{
+    el('lookup').close();selectView(-1);markElement(item.id,true);scene.frame(item.node);
+  });
+}
+el('searchBtn').onclick=()=>{el('lookup').showModal();el('term').value='';search();el('term').focus()};
+el('term').oninput=search;el('unpick').onclick=()=>{if(solo)selectView(-1);else markElement(null)};
+el('properties').onclick=()=>{const item=elements.selected;if(!item)return;
+  el('partTitle').textContent=item.title;const panel=el('partFields');panel.replaceChildren();
+  function field(k,v){if(!v)return;const p=document.createElement('p'),b=document.createElement('b');b.textContent=k;p.append(b,document.createTextNode(v));panel.append(p)}
+  field('Identificación',[item.code,item.type,item.level].filter(Boolean).join(' · '));field('Identificador IFC',item.node.userData.guid);
+  const f=item.record.fields||{};for(const [key,label] of [['position','Posición'],['shape','Forma'],['thickness','Espesor']])field(label,f[key]?.statement);
+  el('fitPart').textContent=solo?'Ver edificio completo':'Aislar y acercar';el('detail').showModal();
+};
+el('fitPart').onclick=()=>{const item=elements.selected;el('detail').close();if(solo){selectView(-1);return}selectView(-1);markElement(item.id,true);scene.frame(item.node)};
+el('annotate').onclick=()=>el('notes').click();
+el('depth').oninput=()=>scene.cut(+el('depth').value);
+el('dismissReview').onclick=()=>{el('received').hidden=true};
+function presentLink(n){
+  const state={version:1,model:active.fingerprint,station:n.station||'',text:n.text,camera:n.camera,photo:!!n.photo,element:n.element||null,cut:n.cut??null,solo:!!n.solo};
+  const url=new URL(location.href);url.hash=location.hash.slice(1).split('~')[0]+'~'+encodeReview(state);
+  el('reviewUrl').value=url.href;el('copyStatus').textContent='Quien reciba el enlace podrá leer la observación y abrir el proyecto.';el('share').showModal();el('reviewUrl').select();
+}
+el('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(el('reviewUrl').value);el('copyStatus').textContent='Enlace copiado.'}catch{el('reviewUrl').focus();el('reviewUrl').select();el('copyStatus').textContent='Copia el enlace seleccionado.'}};
+async function restore(n){
+  const i=n.cut!=null?-2:active.manifest.views.findIndex(v=>v.name===n.station);selectView(i);
+  if(n.cut!=null){el('depth').value=n.cut;scene.cut(n.cut)}
+  markElement(n.element,!!n.solo);scene.pose(n.camera);el('motion').hidden=scene.mode!=='eye';if(n.photo&&i>=0)await showPhoto();
+}
+
 function selectView(i){
-  clearPhoto();status('');currentView=i;el('station').value=String(i);
+  clearPhoto();status('');el('received').hidden=true;markElement(null);el('cutBar').hidden=i!==-2;scene.cut(i===-2?Number(el('depth').value):null);currentView=i;el('station').value=String(i);
   const view=active.manifest.views[i];if(view)scene.pose(view);else scene.home();
   el('photo').hidden=!view?.photo;el('motion').hidden=scene.mode!=='eye';
 }
@@ -22,17 +75,18 @@ async function openProject(source,newRecord=null){
   const id=++build;status('Abriendo el modelo…');
   let model;
   try{
-    if(!scene)scene=new SurveyScene(el('canvas'));
+    if(!scene){scene=new SurveyScene(el('canvas'));bindSelection()}
+    status('Descargando geometría y texturas…');
     const raw=await source.read(source.manifest.model);
     source.fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
     const binary=webModel(raw,source.manifest.presentation);
-    model=await scene.decode(binary);
+    status('Preparando la escena 3D…');model=await scene.decode(binary);
     if(id!==build){scene.dispose(model);return}
     if(newRecord)await storeProject(newRecord);
     if(id!==build){scene.dispose(model);return}
-    active=source;scene.install(model);el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;el('station').replaceChildren(new Option('Vista general','-1'));
+    elements?.clear();el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;el('station').replaceChildren(new Option('Vista general','-1'));
     source.manifest.views.forEach((v,i)=>el('station').add(new Option(v.name,String(i))));
-    el('toolbar').hidden=false;el('notes').disabled=false;el('station').disabled=!source.manifest.views.length;
+    el('toolbar').hidden=false;el('notes').disabled=false;el('station').disabled=false;el('station').add(new Option('Sección vertical','-2'));
     selectView(-1);el('catalog').close();document.body.dataset.ready='true';
   }catch(e){if(model&&model!==scene?.root)scene.dispose(model);if(id===build){status(active?'':errorText(e));throw e}}
 }
@@ -55,17 +109,23 @@ el('downloadModel').onclick=async()=>{
     const url=URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'}));const a=document.createElement('a');a.href=url;a.download='Modelo_de_presentacion.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
   catch(e){el('catalogMsg').textContent=errorText(e)}finally{b.disabled=false}
 };
+function expandPhoto(){if(!photoURL)return;el('largeImage').src=photoURL;el('largeImage').alt=el('image').alt;el('fullPhoto').showModal()}
+el('image').onclick=expandPhoto;el('image').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();expandPhoto()}};
 el('photo').onclick=showPhoto;el('station').onchange=e=>selectView(+e.target.value);el('home').onclick=()=>selectView(-1);
 el('forward').onclick=()=>scene.step(1);el('back').onclick=()=>scene.step(-1);
 document.addEventListener('keydown',e=>{if(scene?.mode!=='eye'||document.querySelector('dialog[open]')||['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement.tagName))return;if(['ArrowUp','ArrowDown','w','s'].includes(e.key)){e.preventDefault();scene.step(['ArrowUp','w'].includes(e.key)?1:-1)}});
 async function listNotes(){
   const list=el('entries');list.replaceChildren();const records=await notesFor(active.id);
-  for(const n of records.sort((a,b)=>a.time.localeCompare(b.time)))button(list,n.text,async()=>{el('notebook').close();selectView(n.view);scene.pose(n.camera);el('motion').hidden=scene.mode!=='eye';if(n.photo)await showPhoto()});
+  for(const n of records.sort((a,b)=>a.time.localeCompare(b.time))){
+    const row=document.createElement('div');row.className='noteRow';list.append(row);
+    button(row,n.text,async()=>{el('notebook').close();await restore(n)}).className='noteText';
+    if(active===shared)button(row,'Compartir',()=>presentLink(n)).className='shareLink';
+  }
   el('export').disabled=!records.length;
 }
-el('notes').onclick=async()=>{el('noteStatus').textContent='';el('notebook').showModal();try{await listNotes()}catch(e){el('noteStatus').textContent=errorText(e)}};
+el('notes').onclick=async()=>{el('noteStatus').textContent='';el('noteSubject').textContent=elements.selected?'Pieza: '+el('properties').textContent:'Vista: '+el('station').selectedOptions[0].text;el('notebook').showModal();try{await listNotes()}catch(e){el('noteStatus').textContent=errorText(e)}};
 el('saveNote').onclick=async()=>{const text=el('note').value.trim();if(!text){el('note').focus();return}el('saveNote').disabled=true;
-  try{await saveNote({id:crypto.randomUUID(),project:active.id,time:new Date().toISOString(),text,view:currentView,station:el('station').selectedOptions[0].text,camera:scene.snapshot(),photo:showing});
+  try{await saveNote({id:crypto.randomUUID(),project:active.id,time:new Date().toISOString(),text,view:currentView,station:el('station').selectedOptions[0].text,camera:scene.snapshot(),element:elements.selected?.id||null,solo,cut:scene.cutValue,photo:showing});
     el('note').value='';await listNotes();el('noteStatus').textContent='Observación guardada en este navegador.'}
   catch(e){el('noteStatus').textContent=errorText(e)}finally{el('saveNote').disabled=false}};
 el('export').onclick=async()=>{const records=await notesFor(active.id);const data={version:1,project:active.manifest.name,modelSha256:active.fingerprint,observations:records};
@@ -75,7 +135,31 @@ el('noteFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if
   try{const total=await importNotes(active.id,JSON.parse(await f.text()),active.fingerprint,active.manifest);await listNotes();el('noteStatus').textContent='Observaciones incorporadas: '+total}
   catch(err){el('noteStatus').textContent=errorText(err)}};
 async function start(){
-  if(location.hash.length>1){try{shared=await linkedSource(location.hash.slice(1),new URLSearchParams(location.search).get('p')||'torre');await openProject(shared);return}catch{status('');await projects('No se pudo abrir el enlace compartido. Comprueba que lo copiaste completo.');return}}
+  if(location.hash.length>1){
+    const [token,review]=location.hash.slice(1).split('~');const params=new URLSearchParams(location.search);
+    try{shared=await linkedSource(token,params.get('p')||'torre')}
+    catch{status('');await projects('No se pudo abrir la ficha compartida. Comprueba la conexión y el enlace completo.');return}
+    try{await openProject(shared)}
+    catch(e){
+      const views=shared.manifest.views.filter(v=>v.photo);
+      if(views.length){
+        el('name').textContent=shared.manifest.name;
+        el('fallback').hidden=false;el('canvas').hidden=true;
+        el('fallbackViews').replaceChildren(...views.map((v,i)=>new Option(v.name,i)));
+        const first=views.findIndex(v=>v.name===params.get('vista'));el('fallbackViews').selectedIndex=Math.max(0,first);
+        const load=async()=>{const id=++picture,sample=views[el('fallbackViews').selectedIndex];status('Abriendo fotografía…');
+          try{const data=await shared.read(sample.photo);if(id!==picture)return;
+            if(photoURL)URL.revokeObjectURL(photoURL);photoURL=URL.createObjectURL(new Blob([data]));
+            el('fallbackImage').src=photoURL;el('fallbackImage').alt=sample.caption;el('fallbackCaption').textContent=sample.caption;status('')}
+          catch{if(id===picture)status('No se pudo descargar esta fotografía. Comprueba la conexión.')}}
+        el('fallbackViews').onchange=load;await load();return;
+      }
+      await projects('El modelo no se pudo visualizar: '+errorText(e));return;
+    }
+    if(review){try{const n=decodeReview(review,active.fingerprint);await restore(n);el('receivedText').textContent=n.text;el('received').hidden=false}catch(e){status(errorText(e))}}
+    else if(params.has('vista')){const i=active.manifest.views.findIndex(v=>v.name===params.get('vista'));if(i>=0){selectView(i);if(params.get('foto')==='1')await showPhoto()}}
+    return;
+  }
   status('');await projects();
 }
 start();

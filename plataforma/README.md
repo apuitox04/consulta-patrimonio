@@ -34,6 +34,12 @@ Para asociar fotografías y puntos de vista, coloca `proyecto.json`, el GLB y la
 
 Elige la vista y ajusta la cámara. **Observaciones → Guardar con este encuadre** registra el texto, la cámara y la referencia fotográfica activa. Al pulsar una observación se recupera ese encuadre. **Exportar observaciones** descarga un JSON que otro revisor puede importar desde ese mismo panel. La aplicación comprueba la huella SHA‑256 del GLB de origen y omite observaciones ya incorporadas. Cuando los dos proyectos definen la misma estación por nombre, se recupera también el vínculo a su fotografía. Los comentarios se comparten mediante ese archivo. No se envían a GitHub.
 
+### Revisar una pieza y devolver el hallazgo al autor
+
+Pulsa una pieza en la escena para ver su nombre. Pulsa ese nombre para consultar las propiedades que figuran en el modelo, incluido el GUID IFC cuando exista. **Buscar pieza** permite localizar un elemento interior por nombre, nivel o identificador y verlo aislado. **Sección vertical**, en el selector de vistas, abre un corte desplazable.
+
+Con la pieza seleccionada, **Anotar** guarda el comentario, la pieza y el encuadre. Para los proyectos abiertos por enlace, **Observaciones → Compartir** genera una dirección que recupera el comentario, la selección, el plano de corte y la fotografía activa en otro navegador. El enlace contiene una copia de esa observación y la clave del proyecto en el fragmento. Entrégalo sólo a quienes deban acceder al modelo. Los cambios posteriores requieren compartir un enlace nuevo. Los proyectos importados localmente conservan el intercambio mediante JSON.
+
 ## Proyectos compartidos por enlace
 
 La dirección `?p=<proyecto>#<clave>` abre un caso cifrado. El navegador descifra sus archivos en memoria. La clave se distribuye en el enlace de revisión. El repositorio público sólo contiene los activos cifrados del caso. Para el desarrollo local, sirve la raíz del repositorio con `python -m http.server 8000` y abre `http://localhost:8000/plataforma/`.
