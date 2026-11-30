@@ -21,7 +21,7 @@ export async function importNotes(project,payload,fingerprint,manifest){
     if(typeof id!=='string'||id.length>200||typeof row.text!=='string'||!row.text.trim()||row.text.length>3000||typeof row.time!=='string'||!Number.isFinite(Date.parse(row.time))||!cam||!vec(cam.eye)||!vec(cam.target)||cam.eye.every((v,i)=>v===cam.target[i])||!Number.isFinite(cam.fov)||cam.fov<10||cam.fov>135||!['eye','orbit'].includes(cam.mode))throw Error('El cuaderno contiene una observación no válida.');
     if(seen.has(id))continue;seen.add(id);
     const view=manifest.views.findIndex(v=>v.name===row.station);
-    fresh.push({id:project+':'+id,origin:id,project,text:row.text,time:row.time,view,station:row.station,camera:cam,solo:row.solo===true,element:typeof row.element==="string"?row.element:null,cut:Number.isFinite(row.cut)&&row.cut>=0&&row.cut<=100?row.cut:null,photo:view>=0&&!!row.photo});
+    fresh.push({id:project+':'+id,origin:id,project,text:row.text,time:row.time,view,station:row.station,camera:cam,solo:row.solo===true,floor:manifest.tour?.levels?.some(l=>l.code===row.floor)?row.floor:"",element:typeof row.element==="string"?row.element:null,cut:Number.isFinite(row.cut)&&row.cut>=0&&row.cut<=100?row.cut:null,photo:view>=0&&!!row.photo});
   }
   if(fresh.length){const tx=(await db).transaction('notes','readwrite');
     await new Promise((resolve,reject)=>{for(const n of fresh)tx.objectStore('notes').put(n);tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error)})}
@@ -37,6 +37,9 @@ export function check(manifest){
     if(v.fov!==undefined&&!(Number.isFinite(v.fov)&&v.fov>=10&&v.fov<=135))throw Error('Campo visual fuera del intervalo 10–135 grados.');
     if(v.photo!==undefined&&(typeof v.photo!=='string'||typeof v.caption!=='string'))throw Error('Cada fotografía requiere una ruta y un pie.');
   }
+  if(manifest.documents!==undefined && (!Array.isArray(manifest.documents)||manifest.documents.some(d=>!d || typeof d.title!=='string'|| typeof d.file!=='string')))throw Error('Revisa los documentos del proyecto.');
+  const tour=manifest.tour;
+  if(tour && [tour.levels,tour.featured].some(rows=>rows!==undefined && (!Array.isArray(rows)||rows.some(r=>!r||typeof r.code!=='string'||typeof r.title!=='string'))))throw Error('Revisa las plantas y los elementos del recorrido.');
   return manifest;
 }
 export async function importFiles(input,folder){
@@ -45,7 +48,8 @@ export async function importFiles(input,folder){
   let manifest;
   if(folder){if(!files.has('proyecto.json'))throw Error('Selecciona la carpeta que contiene proyecto.json.');manifest=check(JSON.parse(await files.get('proyecto.json').text()))}
   else {const file=input[0];manifest={version:1,name:file.name.replace(/\.glb$/i,''),model:file.name,views:[]}}
-  const needed=[manifest.model,...manifest.views.map(v=>v.photo).filter(Boolean)];
+  const needed=[manifest.model,...manifest.views.map(v=>v.photo).filter(Boolean),...(manifest.documents||[]).map(d=>d.file)];
+  if(manifest.survey)needed.push(manifest.survey.file);
   for(const p of needed)if(!files.has(p))throw Error('Falta el archivo '+p);
   const model=files.get(manifest.model);const header=new DataView(await model.slice(0,12).arrayBuffer());
   if(header.byteLength<12||header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||header.getUint32(8,true)!==model.size)throw Error('Se requiere un GLB 2.0 íntegro.');

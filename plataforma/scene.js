@@ -23,6 +23,16 @@ export class SurveyScene{
     this.renderer.clippingPlanes=percent===null?[]:[new T.Plane(new T.Vector3(0,0,-1),this.box.min.z+(this.box.max.z-this.box.min.z)*percent/100)];
     this.render();
   }
+  floor(object){
+    const bounds=new T.Box3().setFromObject(object);
+    const center=bounds.getCenter(new T.Vector3());
+    const size=bounds.getSize(new T.Vector3());
+    this.cutValue=null;
+    this.renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,-1,0),bounds.max.y+1.2)];
+    const half=Math.max(size.z,size.x/this.camera.aspect)*.62;
+    const height=Math.max(half/Math.tan(Math.PI/8),1);
+    this.pose({eye:[center.x,center.y+height,center.z+.001],target:center.toArray(),fov:45,mode:'orbit'});
+  }
   frame(object){
     const bounds=new T.Box3().setFromObject(object),center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
     const dir=new T.Vector3(.55,.28,1).normalize(),right=new T.Vector3().crossVectors(this.camera.up,dir).normalize(),up=new T.Vector3().crossVectors(dir,right);

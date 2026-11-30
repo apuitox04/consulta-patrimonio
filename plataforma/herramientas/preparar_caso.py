@@ -76,6 +76,19 @@ def prepare(source_dir, cases, slug, site):
                 photos[photo] = "foto" + str(len(photos))
                 files[photos[photo]] = photo
             v["photo"] = photos[photo]
+    doc_keys = {}
+    for i, doc in enumerate(manifest.get("documents", [])):
+        original = doc["file"]
+        name = "doc" + str(i)
+        files[name] = source(original)
+        doc["file"] = name
+        doc_keys[original] = name
+    for feature in manifest.get("tour", {}).get("featured", []):
+        if "document" in feature:
+            feature["document"] = doc_keys[feature["document"]]
+    if "survey" in manifest:
+        files["captura"] = source(manifest["survey"]["file"])
+        manifest["survey"]["file"] = "captura"
     manifest.pop("sharedAssets", None)
     manifest.update(id=slug, model="modelo")
     key = os.urandom(16)
