@@ -38,6 +38,14 @@ Elige la vista y ajusta la cámara. **Observaciones → Guardar con este encuadr
 
 La dirección `?p=<proyecto>#<clave>` abre un caso cifrado. El navegador descifra sus archivos en memoria. La clave se distribuye en el enlace de revisión. El repositorio público sólo contiene los activos cifrados del caso. Para el desarrollo local, sirve la raíz del repositorio con `python -m http.server 8000` y abre `http://localhost:8000/plataforma/`.
 
+Para preparar otro proyecto compartido, utiliza Python y la biblioteca `cryptography`. Desde la raíz del repositorio ejecuta, por ejemplo:
+
+```powershell
+python plataforma/herramientas/preparar_caso.py "D:/Trabajos/Sala" sala
+```
+
+El comando lee la carpeta de origen y crea `plataforma/casos/sala/` con los archivos cifrados. Imprime el enlace completo una sola vez. Guárdalo fuera del repositorio y envíalo por un canal privado a los revisores. Publica en GitHub únicamente la carpeta cifrada. El enlace funciona cuando GitHub Pages despliega el cambio. Si ya existe el código de proyecto, el comando se detiene para proteger la edición anterior.
+
 La ficha del proyecto separa las estaciones y las fuentes de los controles de navegación. En Maluenda se reutiliza el modelo publicado para el TFM. La variante GLB descargable aplica transparencia al material de vidrio claro de la presentación para poder ver la escalera detrás del panel. Esta decisión de representación conserva la geometría y las propiedades de los elementos. Las vistas comparativas son aproximadas. El contraste visual por sí solo no establece desviaciones métricas.
 
 Three.js, OrbitControls y GLTFLoader se distribuyen con su licencia MIT en `vendor/LICENSE`. La plataforma se sirve sin servicios de pago ni llamadas a modelos de IA.
