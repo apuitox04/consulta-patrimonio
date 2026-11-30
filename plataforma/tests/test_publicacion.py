@@ -42,3 +42,28 @@ class CasoCompartido(unittest.TestCase):
             self.assertEqual([v["photo"] for v in json.loads(read("ficha"))["views"]], ["foto0", "foto0"])
             with self.assertRaises(FileExistsError):
                 casos.prepare(*args)
+    def test_documento_vinculado_en_caso_cifrado(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "obra"
+            source.mkdir()
+            model_json = b'{"asset":{"version":"2.0"}}'
+            model_json += b" " * (-len(model_json) % 4)
+            model = struct.pack("<IIIII", 0x46546C67, 2, 20 + len(model_json), len(model_json), 0x4E4F534A)
+            (source / "obra.glb").write_bytes(model + model_json)
+            (source / "plano.pdf").write_bytes(b"%PDF-test")
+            manifest = dict(version=1, name="Obra", model="obra.glb", views=[],
+                            documents=[dict(title="Sección", file="plano.pdf")],
+                            tour=dict(featured=[dict(title="Escalera", code="E1", document="plano.pdf")]))
+            (source / "proyecto.json").write_text(json.dumps(manifest))
+            url = casos.prepare(source, root / "casos", "obra", "https://example.org/visor")
+            aes = AESGCM(base64.urlsafe_b64decode(url.split("#")[1] + "=="))
+            def read(name):
+                data = (root / "casos" / "obra" / (name + ".bin")).read_bytes()
+                return gzip.decompress(aes.decrypt(data[:12], data[12:], name.encode()))
+            published = json.loads(read("ficha"))
+            doc = published["documents"][0]["file"]
+            self.assertEqual(published["tour"]["featured"][0]["document"], doc)
+            self.assertEqual(read(doc), b"%PDF-test")
+
+
