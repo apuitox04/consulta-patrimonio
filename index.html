@@ -8,21 +8,21 @@ nav button:hover{color:white}nav button[aria-pressed=true]{color:#fff;background
 @media(max-width:760px){nav[data-edicion]{height:44px;padding:0 5px;justify-content:center}.brand{display:none}nav button,nav button[aria-pressed]{padding:0 13px;font-size:13px}#album .gallerygrid{display:flex;flex-direction:column;gap:10px}#album .choices{order:2}#album header{margin-bottom:12px}#album figcaption{font-size:12px}#album figcaption span:last-child{white-space:nowrap}#album figure img{max-height:40vh}}
 
 </style></head><body>
-<nav data-edicion="atlas" hidden aria-label="Consultar el proyecto"><span class="brand">Archivo patrimonial</span><button id="m">Modelo y planos</button><button id="t">Recorrido</button><button id="v">Fotografías</button></nav><main><div id="status" role="status">Abriendo la consulta…</div><iframe title="Modelo y planos" hidden></iframe><iframe id="tourframe" title="Recorrido por estaciones" hidden></iframe><section id="album" hidden><header><div class="eyebrow">Documentación de campo y modelo</div><h1>Archivo de imágenes</h1></header><div class="gallerygrid"><div class="choices" aria-label="Seleccionar imagen"></div><figure><img alt=""><figcaption><span id="caption"></span><span><button id="antes" aria-label="Imagen anterior">←</button> <button id="despues" aria-label="Imagen siguiente">→</button></span></figcaption></figure></div></section></main>
+<nav data-edicion="visita" hidden aria-label="Consultar el proyecto"><span class="brand">Archivo patrimonial</span><button id="m">Modelo y planos</button><button id="t">Recorrido</button><button id="v">Fotografías</button></nav><main><div id="status" role="status">Abriendo la consulta…</div><iframe title="Modelo y planos" hidden></iframe><iframe id="tourframe" title="Recorrido por estaciones" hidden></iframe><section id="album" hidden><header><div class="eyebrow">Documentación de campo y modelo</div><h1>Archivo de imágenes</h1></header><div class="gallerygrid"><div class="choices" aria-label="Seleccionar imagen"></div><figure><img alt=""><figcaption><span id="caption"></span><span><button id="antes" aria-label="Imagen anterior">←</button> <button id="despues" aria-label="Imagen siguiente">→</button></span></figcaption></figure></div></section></main>
 <script>
 'use strict';
 const one=x=>document.querySelector(x), statusBox=one('#status'), iframe=one('iframe'),album=one('#album');
 const cache=new Map();let key,requestNumber=0,index=3,mode=0;
 const fotos=[['h','Vista exterior del modelo'],['i','Sección de la torre y escalera'],['j','Nube de puntos del levantamiento'],['e','Fotografía exterior de la visita'],['f','Revoco y pavimento de acceso'],['g','Mampostería y coronación del pretil']];
 async function assetBytes(name){
- const response=await fetch('datos/'+name+'.bin?v=3');if(!response.ok)throw Error('Archivo no disponible');
+ const response=await fetch('datos/'+name+'.bin?v=4');if(!response.ok)throw Error('Archivo no disponible');
  const data=new Uint8Array(await response.arrayBuffer());const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12),additionalData:new TextEncoder().encode(name)},key,data.subarray(12));
  return new Response(new Blob([decoded]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 function assetURL(name,type){if(!cache.has(name))cache.set(name,assetBytes(name).then(b=>URL.createObjectURL(new Blob([b],{type}))).catch(e=>{cache.delete(name);throw e}));return cache.get(name)}
 async function viewPhoto(){const n=index;const group=one('.choices');if(!group.children.length){for(const i of [3,4,5,0,1,2]){const b=document.createElement('button');b.textContent=fotos[i][1];b.dataset.index=i;b.onclick=()=>{index=i;viewPhoto()};group.append(b)}}for(const b of group.children)b.setAttribute('aria-pressed',Number(b.dataset.index)===n);const item=fotos[n],url=await assetURL(item[0],'image/jpeg');if(n!==index||mode!==2)return;one('#album figure img').src=url;one('#album img').alt=item[1];one('#caption').textContent=item[1];statusBox.hidden=true}
 async function consulta(next){
- const seq=++requestNumber;mode=next;statusBox.textContent='Abriendo…';statusBox.hidden=false;album.hidden=next!==2;iframe.hidden=true;one('#tourframe').hidden=true;
+ const seq=++requestNumber;mode=next;one('nav').hidden=!technical&&mode===0;statusBox.textContent='Abriendo…';statusBox.hidden=false;album.hidden=next!==2;iframe.hidden=true;one('#tourframe').hidden=true;
  ['#m','#t','#v'].forEach((x,i)=>one(x).setAttribute('aria-pressed',i===next));
  try{
  if(next===2){await viewPhoto();return}
@@ -30,8 +30,9 @@ async function consulta(next){
  const frame=next===0?iframe:one('#tourframe');if(frame.getAttribute('src')!==url)frame.src=url;frame.hidden=false;statusBox.hidden=true;
  }catch(e){if(seq===requestNumber){statusBox.hidden=false;statusBox.textContent='No se pudo abrir el contenido. Abra el enlace completo en Chrome, Safari o Edge actualizado.'}}
 }
+let technical=false;window.setTechnical=value=>{technical=value;one('nav').hidden=!technical&&mode===0};
 window.assetURL=assetURL;window.assetBytes=assetBytes;window.consulta=consulta;
 one('#m').onclick=()=>consulta(0);one('#t').onclick=()=>consulta(1);one('#v').onclick=()=>consulta(2);
 one('#antes').onclick=()=>{index=(index+fotos.length-1)%fotos.length;viewPhoto()};one('#despues').onclick=()=>{index=(index+1)%fotos.length;viewPhoto()};
-(async()=>{try{const token=location.hash.slice(1);if(!/^[A-Za-z0-9_-]{22}$/.test(token))throw Error();key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'=='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);await assetURL('h','image/jpeg');one('nav').hidden=false;await consulta(0)}catch(e){statusBox.textContent='Abra el enlace de consulta completo que recibió.'}})();
+(async()=>{try{const token=location.hash.slice(1);if(!/^[A-Za-z0-9_-]{22}$/.test(token))throw Error();key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'=='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);await assetURL('a','text/html;charset=utf-8');await consulta(0)}catch(e){statusBox.textContent='Abra el enlace de consulta completo que recibió.'}})();
 </script></body></html>
