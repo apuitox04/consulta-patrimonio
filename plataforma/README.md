@@ -1,6 +1,26 @@
-# Cuaderno de levantamiento
+# Consulta de obra
 
 Plataforma estática para revisar modelos de distintos trabajos con sus fotografías de campo. Funciona en GitHub Pages o en un servidor HTTP local. Cada proyecto conserva sus vistas y observaciones. El GLB debe ser autocontenido y compatible con el cargador glTF 2.0 incluido. La cámara usa las coordenadas de la escena glTF, con Y hacia arriba.
+
+## Consultar la entrega
+
+El enlace completo abre el proyecto en su vista general. **Ver interior** abre la sección desplazable. Cuando el proyecto contiene plantas documentadas, el selector corta el modelo 1,20 m por encima de la cara superior del pavimento de referencia y lo encuadra en planta. Se trata de una altura de consulta. El encuadre exterior se recupera desde el mismo panel.
+
+En Maluenda, **Tramo bajo el mirador** abre la ficha BIM de E06 con su fotografía y el plano de desarrollo de la escalera. Las fichas también recuperan las fotos disponibles cuyo nombre figura entre sus fuentes. **Documentos** da acceso a los PDF publicados con el proyecto. La **Nube de puntos RGB** se carga bajo demanda en su propio marco local. **Compartir vista** conserva el encuadre, planta o profundidad del corte y pieza seleccionada. Buscar y anotar se encuentran en **Herramientas**.
+
+La portada, las plantas y los vínculos documentales se declaran en `proyecto.json`. Las claves opcionales se ilustran a continuación. Los códigos son los del campo `registro_patrimonial.code` de la pieza en el GLB. El valor de `cover` es el nombre de una vista con foto. Para abrir con una cámara guardada se puede indicar su nombre en `tour.openingView`. Al omitirla, el encuadre se calcula a partir de los límites del modelo.
+
+```json
+{
+  "documents": [{"title":"Sección longitudinal", "file":"planos/seccion.pdf"}],
+  "tour": {
+    "cover":"Acceso",
+    "sectionDepth":70,
+    "levels":[{"code":"F01", "title":"Planta primera"}],
+    "featured":[{"code":"E01", "title":"Escalera", "view":"Acceso", "document":"planos/seccion.pdf"}]
+  }
+}
+```
 
 ## Abrir un trabajo
 

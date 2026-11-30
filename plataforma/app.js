@@ -1,6 +1,7 @@
-import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?consulta=elementos';
+import {projectGuide} from './guide.js';
+import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?consulta=recorrido1';
 import {webModel} from './material.js';
-import {SurveyScene} from './scene.js?consulta=elementos';
+import {SurveyScene} from './scene.js?consulta=recorrido1';
 import {comparison} from './compare.js';
 import {Elements} from './elements.js';
 import {encodeReview,decodeReview} from './review.js';
@@ -18,6 +19,25 @@ async function showPhoto(){
     el('image').alt=sample.caption;el('caption').textContent=sample.caption;el('origin').textContent=sample.source||'';el('reference').hidden=false;compareFrames(true);
   }catch(e){if(id===picture){clearPhoto();status('No se pudo abrir la fotografía.')}}}
 let elements=null,solo=false;
+let floorCode='';
+const guide=projectGuide({
+  section(inside) {
+    if(inside)el('depth').value=active.manifest.tour?.sectionDepth??70;
+    selectView(inside?-2:-1);
+  },
+  floor: selectFloor,
+  inspect(code) {
+    const item=[...elements.items.values()].find(i=>i.code===code);
+    if(item){markElement(item.id);el('properties').click()}
+  }
+});
+function selectFloor(code){
+  selectView(-2);
+  const item=[...elements.items.values()].find(i=>i.code===code);
+  if(!code || !item)return;
+  scene.floor(item.node);
+  floorCode=code;el('cutBar').hidden=true;guide.setMode(true,code);
+}
 function markElement(id,isolate=false){
   if(!elements)return;solo=!!(isolate&&elements.items.has(id));elements.mark(id);
   for(const mesh of elements.meshes)mesh.layers.mask=(!solo||elements.owners.get(mesh)===elements.selected)?elements.initialLayers.get(mesh):0;
@@ -48,27 +68,29 @@ el('properties').onclick=()=>{const item=elements.selected;if(!item)return;
   function field(k,v){if(!v)return;const p=document.createElement('p'),b=document.createElement('b');b.textContent=k;p.append(b,document.createTextNode(v));panel.append(p)}
   field('Identificación',[item.code,item.type,item.level].filter(Boolean).join(' · '));field('Identificador IFC',item.node.userData.guid);
   const f=item.record.fields||{};for(const [key,label] of [['position','Posición'],['shape','Forma'],['thickness','Espesor']])field(label,f[key]?.statement);
-  el('fitPart').textContent=solo?'Ver edificio completo':'Aislar y acercar';el('detail').showModal();
+  guide.evidence(item);el('fitPart').textContent=solo?'Ver edificio completo':'Aislar y acercar';el('detail').showModal();
 };
 el('fitPart').onclick=()=>{const item=elements.selected;el('detail').close();if(solo){selectView(-1);return}selectView(-1);markElement(item.id,true);scene.frame(item.node)};
 el('annotate').onclick=()=>el('notes').click();
 el('depth').oninput=()=>scene.cut(+el('depth').value);
 el('dismissReview').onclick=()=>{el('received').hidden=true};
 function presentLink(n){
-  const state={version:1,model:active.fingerprint,station:n.station||'',text:n.text,camera:n.camera,photo:!!n.photo,element:n.element||null,cut:n.cut??null,solo:!!n.solo};
+  const state={version:1,model:active.fingerprint,station:n.station||'',text:n.text,camera:n.camera,photo:!!n.photo,element:n.element||null,cut:n.cut??null,floor:n.floor||'',solo:!!n.solo};
   const url=new URL(location.href);url.hash=location.hash.slice(1).split('~')[0]+'~'+encodeReview(state);
-  el('reviewUrl').value=url.href;el('copyStatus').textContent='Quien reciba el enlace podrá leer la observación y abrir el proyecto.';el('share').showModal();el('reviewUrl').select();
+  el('reviewUrl').value=url.href;el('copyStatus').textContent='Quien reciba el enlace podrá abrir el proyecto en este encuadre.';el('share').showModal();el('reviewUrl').select();
 }
+el('shareView').onclick=()=>presentLink({text:'',station:active.manifest.views[currentView]?.name||'',camera:scene.snapshot(),photo:showing,element:elements.selected?.id,cut:scene.cutValue,floor:floorCode,solo});
 el('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(el('reviewUrl').value);el('copyStatus').textContent='Enlace copiado.'}catch{el('reviewUrl').focus();el('reviewUrl').select();el('copyStatus').textContent='Copia el enlace seleccionado.'}};
 async function restore(n){
   const i=n.cut!=null?-2:active.manifest.views.findIndex(v=>v.name===n.station);selectView(i);
-  if(n.cut!=null){el('depth').value=n.cut;scene.cut(n.cut)}
+  if(n.floor)selectFloor(n.floor);
+  else if(n.cut!=null){el('depth').value=n.cut;scene.cut(n.cut)}
   markElement(n.element,!!n.solo);scene.pose(n.camera);el('motion').hidden=scene.mode!=='eye';if(n.photo&&i>=0)await showPhoto();
 }
 
 function selectView(i){
-  clearPhoto();status('');el('received').hidden=true;markElement(null);el('cutBar').hidden=i!==-2;scene.cut(i===-2?Number(el('depth').value):null);currentView=i;el('station').value=String(i);
-  const view=active.manifest.views[i];if(view)scene.pose(view);else scene.home();
+  floorCode='';guide.setMode(i===-2);clearPhoto();status('');el('received').hidden=true;markElement(null);el('cutBar').hidden=i!==-2;scene.cut(i===-2?Number(el('depth').value):null);currentView=i;el('station').value=String(i);
+  const view=active.manifest.views[i];if(view)scene.pose(view);else if(i===-1 && active.manifest.tour?.openingView && active.manifest.views.some(v=>v.name===active.manifest.tour.openingView))scene.pose(active.manifest.views.find(v=>v.name===active.manifest.tour.openingView));else scene.home();
   el('photo').hidden=!view?.photo;el('motion').hidden=scene.mode!=='eye';
 }
 async function openProject(source,newRecord=null){
@@ -87,7 +109,7 @@ async function openProject(source,newRecord=null){
     elements?.clear();el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;el('station').replaceChildren(new Option('Vista general','-1'));
     source.manifest.views.forEach((v,i)=>el('station').add(new Option(v.name,String(i))));
     el('toolbar').hidden=false;el('notes').disabled=false;el('station').disabled=false;el('station').add(new Option('Sección vertical','-2'));
-    selectView(-1);el('catalog').close();document.body.dataset.ready='true';
+    guide.install(source,true);el('shareView').hidden=source!==shared;selectView(-1);el('catalog').close();document.body.dataset.ready='true';
   }catch(e){if(model&&model!==scene?.root)scene.dispose(model);if(id===build){status(active?'':errorText(e));throw e}}
 }
 function button(parent,text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
@@ -109,7 +131,7 @@ el('downloadModel').onclick=async()=>{
     const url=URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'}));const a=document.createElement('a');a.href=url;a.download='Modelo_de_presentacion.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
   catch(e){el('catalogMsg').textContent=errorText(e)}finally{b.disabled=false}
 };
-function expandPhoto(){if(!photoURL)return;el('largeImage').src=photoURL;el('largeImage').alt=el('image').alt;el('fullPhoto').showModal()}
+function expandPhoto(){if(!photoURL)return;el('largeTitle').textContent=active.manifest.views[currentView]?.name||'Fotografía de campo';el('largeCaption').textContent=el('origin').textContent;el('largeImage').src=photoURL;el('largeImage').alt=el('image').alt;el('fullPhoto').showModal()}
 el('image').onclick=expandPhoto;el('image').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();expandPhoto()}};
 el('photo').onclick=showPhoto;el('station').onchange=e=>selectView(+e.target.value);el('home').onclick=()=>selectView(-1);
 el('forward').onclick=()=>scene.step(1);el('back').onclick=()=>scene.step(-1);
@@ -125,7 +147,7 @@ async function listNotes(){
 }
 el('notes').onclick=async()=>{el('noteStatus').textContent='';el('noteSubject').textContent=elements.selected?'Pieza: '+el('properties').textContent:'Vista: '+el('station').selectedOptions[0].text;el('notebook').showModal();try{await listNotes()}catch(e){el('noteStatus').textContent=errorText(e)}};
 el('saveNote').onclick=async()=>{const text=el('note').value.trim();if(!text){el('note').focus();return}el('saveNote').disabled=true;
-  try{await saveNote({id:crypto.randomUUID(),project:active.id,time:new Date().toISOString(),text,view:currentView,station:el('station').selectedOptions[0].text,camera:scene.snapshot(),element:elements.selected?.id||null,solo,cut:scene.cutValue,photo:showing});
+  try{await saveNote({id:crypto.randomUUID(),project:active.id,time:new Date().toISOString(),text,view:currentView,station:el('station').selectedOptions[0].text,camera:scene.snapshot(),element:elements.selected?.id||null,solo,floor:floorCode,cut:scene.cutValue,photo:showing});
     el('note').value='';await listNotes();el('noteStatus').textContent='Observación guardada en este navegador.'}
   catch(e){el('noteStatus').textContent=errorText(e)}finally{el('saveNote').disabled=false}};
 el('export').onclick=async()=>{const records=await notesFor(active.id);const data={version:1,project:active.manifest.name,modelSha256:active.fingerprint,observations:records};
@@ -144,7 +166,7 @@ async function start(){
       const views=shared.manifest.views.filter(v=>v.photo);
       if(views.length){
         el('name').textContent=shared.manifest.name;
-        el('fallback').hidden=false;el('canvas').hidden=true;
+        guide.install(shared,false);el('fallback').hidden=false;el('canvas').hidden=true;
         el('fallbackViews').replaceChildren(...views.map((v,i)=>new Option(v.name,i)));
         const first=views.findIndex(v=>v.name===params.get('vista'));el('fallbackViews').selectedIndex=Math.max(0,first);
         const load=async()=>{const id=++picture,sample=views[el('fallbackViews').selectedIndex];status('Abriendo fotografía…');
@@ -156,7 +178,7 @@ async function start(){
       }
       await projects('El modelo no se pudo visualizar: '+errorText(e));return;
     }
-    if(review){try{const n=decodeReview(review,active.fingerprint);await restore(n);el('receivedText').textContent=n.text;el('received').hidden=false}catch(e){status(errorText(e))}}
+    if(review){try{const n=decodeReview(review,active.fingerprint);await restore(n);el('receivedText').textContent=n.text;el('received').hidden=!n.text}catch(e){status(errorText(e))}}
     else if(params.has('vista')){const i=active.manifest.views.findIndex(v=>v.name===params.get('vista'));if(i>=0){selectView(i);if(params.get('foto')==='1')await showPhoto()}}
     return;
   }
