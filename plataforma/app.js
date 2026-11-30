@@ -1,4 +1,4 @@
-import {projectGuide} from './guide.js';
+import {projectGuide} from './guide.js?hojas=2';
 import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?consulta=recorrido1';
 import {webModel} from './material.js';
 import {SurveyScene} from './scene.js?consulta=recorrido1';

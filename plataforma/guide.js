@@ -38,9 +38,11 @@ export function projectGuide(actions) {
       el('largeCaption').textContent = [view.caption, view.source].filter(Boolean).join(' · ');
     }).catch(() => { if (request === photoRequest) el('largeCaption').textContent = 'No se pudo abrir la fotografía.'; });
   }
-  el('fullPhoto').addEventListener('close', () => { photoRequest++; release(fieldURL); fieldURL = null; });
+  el('fullPhoto').addEventListener('close', () => { if (el('fullPhoto').open) return; photoRequest++; release(fieldURL); fieldURL = null; });
   function openDocument(doc) {
     const request = ++pdfRequest;
+    el('paperFrame').removeAttribute('src');
+    release(pdfURL); pdfURL = null;
     el('paperTitle').textContent = doc.title;
     el('paperLink').hidden = true;
     el('paperStatus').textContent = 'Abriendo PDF…';
@@ -56,6 +58,7 @@ export function projectGuide(actions) {
     }).catch(() => { if (request === pdfRequest) el('paperStatus').textContent = 'No se pudo abrir este PDF.'; });
   }
   el('paper').onclose = () => {
+    if (el('paper').open) return;
     pdfRequest++;
     el('paperFrame').removeAttribute('src');
     el('paperLink').removeAttribute('href');
@@ -63,7 +66,7 @@ export function projectGuide(actions) {
   };
   el('docsBtn').onclick = () => el('documents').showModal();
   el('floor').onchange = () => actions.floor(el('floor').value);
-  el('survey').onclose = () => { cloudRequest++; };
+  el('survey').onclose = () => { if (!el('survey').open) cloudRequest++; };
   el('surveyBtn').onclick = async () => {
     const request = ++cloudRequest, survey = source.manifest.survey;
     el('survey').showModal();
