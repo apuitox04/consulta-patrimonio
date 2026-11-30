@@ -1,7 +1,8 @@
-import {projectGuide} from './guide.js?hojas=2';
-import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?consulta=recorrido1';
+import {SystemLayers,systemOf} from './systems.js';
+import {projectGuide} from './guide.js?mesa=1';
+import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=1';
 import {webModel} from './material.js';
-import {SurveyScene} from './scene.js?consulta=recorrido1';
+import {SurveyScene} from './scene.js?mesa=1';
 import {comparison} from './compare.js';
 import {Elements} from './elements.js';
 import {encodeReview,decodeReview} from './review.js';
@@ -20,6 +21,35 @@ async function showPhoto(){
   }catch(e){if(id===picture){clearPhoto();status('No se pudo abrir la fotografía.')}}}
 let elements=null,solo=false;
 let floorCode='';
+const layers = new SystemLayers(el('layerList'), el('allSystems'), () => {
+  const item = elements?.selected;
+  if (item && layers.hidden.has(systemOf(item))) markElement(null);
+  else updateVisibility();
+});
+function updateVisibility() {
+  const visible = new Set();
+  for (const mesh of elements.meshes) {
+    const item = elements.owners.get(mesh);
+    const enabled = !layers.hidden.has(systemOf(item)) && (!solo || elements.selected === item);
+    mesh.layers.mask = enabled ? elements.initialLayers.get(mesh) : 0;
+    if(enabled && item) visible.add(item.id);
+  }
+  el('visibleCount').textContent = visible.size + ' / ' + elements.items.size + ' elementos activos';
+  scene.render();
+}
+function panel(open) {
+  document.body.classList.toggle('panel-open',open);
+  document.body.classList.toggle('panel-closed',!open);
+  el('reopen').setAttribute('aria-expanded',String(open));
+}
+el('collapsePanel').onclick=()=>panel(false);
+el('reopen').onclick=()=>panel(true);
+el('zoomIn').onclick=()=>scene.zoomBy(0.8);
+el('zoomOut').onclick=()=>scene.zoomBy(1.25);
+el('grid').onclick=()=>{
+  const visible=scene.toggleGrid();
+  el('grid').setAttribute('aria-pressed',String(visible));
+};
 const guide=projectGuide({
   section(inside) {
     if(inside)el('depth').value=active.manifest.tour?.sectionDepth??70;
@@ -36,11 +66,15 @@ function selectFloor(code){
   const item=[...elements.items.values()].find(i=>i.code===code);
   if(!code || !item)return;
   scene.floor(item.node);
-  floorCode=code;el('cutBar').hidden=true;guide.setMode(true,code);
+  floorCode=code;el('cutBar').hidden=true;guide.setMode(true,code);el('viewStatus').textContent='Planta · '+el('floor').selectedOptions[0].textContent;
 }
 function markElement(id,isolate=false){
   if(!elements)return;solo=!!(isolate&&elements.items.has(id));elements.mark(id);
-  for(const mesh of elements.meshes)mesh.layers.mask=(!solo||elements.owners.get(mesh)===elements.selected)?elements.initialLayers.get(mesh):0;
+  if(elements.selected && layers.hidden.has(systemOf(elements.selected))){
+    layers.restore([...layers.hidden].filter(name=>name!==systemOf(elements.selected)));
+  }
+  if(el('detail').open)el('detail').close();
+  updateVisibility();
   const item=elements.selected;el('picked').hidden=!item;
   if(item)el('properties').textContent=[item.title,item.code].filter(Boolean).join(' · ');
   scene.render();
@@ -51,7 +85,7 @@ function bindSelection(){
   canvas.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)moved=true});
   canvas.addEventListener('pointercancel',()=>{start=null});
   canvas.addEventListener('pointerup',e=>{if(!e.isPrimary||!start||moved)return;start=null;
-    const hit=elements?.hit(e);if(hit)markElement(hit.id,solo);
+    const hit=elements?.hit(e);if(hit){markElement(hit.id,solo);el('properties').click()}
   });
 }
 function search(){
@@ -68,30 +102,31 @@ el('properties').onclick=()=>{const item=elements.selected;if(!item)return;
   function field(k,v){if(!v)return;const p=document.createElement('p'),b=document.createElement('b');b.textContent=k;p.append(b,document.createTextNode(v));panel.append(p)}
   field('Identificación',[item.code,item.type,item.level].filter(Boolean).join(' · '));field('Identificador IFC',item.node.userData.guid);
   const f=item.record.fields||{};for(const [key,label] of [['position','Posición'],['shape','Forma'],['thickness','Espesor']])field(label,f[key]?.statement);
-  guide.evidence(item);el('fitPart').textContent=solo?'Ver edificio completo':'Aislar y acercar';el('detail').showModal();
+  guide.evidence(item);el('fitPart').textContent=solo?'Ver edificio completo':'Aislar y acercar';el('detail').show();
 };
+document.addEventListener('keydown',e=>{if(e.key==='Escape' && el('detail').open && !document.querySelector('dialog:modal'))el('detail').close()});
 el('fitPart').onclick=()=>{const item=elements.selected;el('detail').close();if(solo){selectView(-1);return}selectView(-1);markElement(item.id,true);scene.frame(item.node)};
 el('annotate').onclick=()=>el('notes').click();
 el('depth').oninput=()=>scene.cut(+el('depth').value);
 el('dismissReview').onclick=()=>{el('received').hidden=true};
 function presentLink(n){
-  const state={version:1,model:active.fingerprint,station:n.station||'',text:n.text,camera:n.camera,photo:!!n.photo,element:n.element||null,cut:n.cut??null,floor:n.floor||'',solo:!!n.solo};
+  const state={version:1,model:active.fingerprint,station:n.station||'',text:n.text,camera:n.camera,photo:!!n.photo,element:n.element||null,cut:n.cut??null,floor:n.floor||'',solo:!!n.solo,hiddenSystems:n.hiddenSystems||[]};
   const url=new URL(location.href);url.hash=location.hash.slice(1).split('~')[0]+'~'+encodeReview(state);
   el('reviewUrl').value=url.href;el('copyStatus').textContent='Quien reciba el enlace podrá abrir el proyecto en este encuadre.';el('share').showModal();el('reviewUrl').select();
 }
-el('shareView').onclick=()=>presentLink({text:'',station:active.manifest.views[currentView]?.name||'',camera:scene.snapshot(),photo:showing,element:elements.selected?.id,cut:scene.cutValue,floor:floorCode,solo});
+el('shareView').onclick=()=>presentLink({text:'',station:active.manifest.views[currentView]?.name||'',camera:scene.snapshot(),photo:showing,element:elements.selected?.id,cut:scene.cutValue,floor:floorCode,solo,hiddenSystems:[...layers.hidden]});
 el('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(el('reviewUrl').value);el('copyStatus').textContent='Enlace copiado.'}catch{el('reviewUrl').focus();el('reviewUrl').select();el('copyStatus').textContent='Copia el enlace seleccionado.'}};
 async function restore(n){
   const i=n.cut!=null?-2:active.manifest.views.findIndex(v=>v.name===n.station);selectView(i);
   if(n.floor)selectFloor(n.floor);
   else if(n.cut!=null){el('depth').value=n.cut;scene.cut(n.cut)}
-  markElement(n.element,!!n.solo);scene.pose(n.camera);el('motion').hidden=scene.mode!=='eye';if(n.photo&&i>=0)await showPhoto();
+  layers.restore(n.hiddenSystems);markElement(n.element,!!n.solo);scene.pose(n.camera);el('motion').hidden=scene.mode!=='eye';if(n.photo&&i>=0)await showPhoto();
 }
 
 function selectView(i){
   floorCode='';guide.setMode(i===-2);clearPhoto();status('');el('received').hidden=true;markElement(null);el('cutBar').hidden=i!==-2;scene.cut(i===-2?Number(el('depth').value):null);currentView=i;el('station').value=String(i);
   const view=active.manifest.views[i];if(view)scene.pose(view);else if(i===-1 && active.manifest.tour?.openingView && active.manifest.views.some(v=>v.name===active.manifest.tour.openingView))scene.pose(active.manifest.views.find(v=>v.name===active.manifest.tour.openingView));else scene.home();
-  el('photo').hidden=!view?.photo;el('motion').hidden=scene.mode!=='eye';
+  el('viewStatus').textContent=view?.name||(i===-2?'Sección vertical':'Modelo BIM · Vista general');el('photo').hidden=!view?.photo;el('motion').hidden=scene.mode!=='eye';
 }
 async function openProject(source,newRecord=null){
   const id=++build;status('Abriendo el modelo…');
@@ -106,7 +141,7 @@ async function openProject(source,newRecord=null){
     if(id!==build){scene.dispose(model);return}
     if(newRecord)await storeProject(newRecord);
     if(id!==build){scene.dispose(model);return}
-    elements?.clear();el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;el('station').replaceChildren(new Option('Vista general','-1'));
+    elements?.clear();el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);layers.populate(elements.items.values());panel(!matchMedia('(max-width:760px)').matches);el('cameraTools').hidden=false;el('grid').setAttribute('aria-pressed','false');el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;el('station').replaceChildren(new Option('Vista general','-1'));
     source.manifest.views.forEach((v,i)=>el('station').add(new Option(v.name,String(i))));
     el('toolbar').hidden=false;el('notes').disabled=false;el('station').disabled=false;el('station').add(new Option('Sección vertical','-2'));
     guide.install(source,true);el('shareView').hidden=source!==shared;selectView(-1);el('catalog').close();document.body.dataset.ready='true';
@@ -147,7 +182,7 @@ async function listNotes(){
 }
 el('notes').onclick=async()=>{el('noteStatus').textContent='';el('noteSubject').textContent=elements.selected?'Pieza: '+el('properties').textContent:'Vista: '+el('station').selectedOptions[0].text;el('notebook').showModal();try{await listNotes()}catch(e){el('noteStatus').textContent=errorText(e)}};
 el('saveNote').onclick=async()=>{const text=el('note').value.trim();if(!text){el('note').focus();return}el('saveNote').disabled=true;
-  try{await saveNote({id:crypto.randomUUID(),project:active.id,time:new Date().toISOString(),text,view:currentView,station:el('station').selectedOptions[0].text,camera:scene.snapshot(),element:elements.selected?.id||null,solo,floor:floorCode,cut:scene.cutValue,photo:showing});
+  try{await saveNote({id:crypto.randomUUID(),project:active.id,time:new Date().toISOString(),text,view:currentView,station:el('station').selectedOptions[0].text,camera:scene.snapshot(),element:elements.selected?.id||null,solo,hiddenSystems:[...layers.hidden],floor:floorCode,cut:scene.cutValue,photo:showing});
     el('note').value='';await listNotes();el('noteStatus').textContent='Observación guardada en este navegador.'}
   catch(e){el('noteStatus').textContent=errorText(e)}finally{el('saveNote').disabled=false}};
 el('export').onclick=async()=>{const records=await notesFor(active.id);const data={version:1,project:active.manifest.name,modelSha256:active.fingerprint,observations:records};
@@ -166,7 +201,7 @@ async function start(){
       const views=shared.manifest.views.filter(v=>v.photo);
       if(views.length){
         el('name').textContent=shared.manifest.name;
-        guide.install(shared,false);el('fallback').hidden=false;el('canvas').hidden=true;
+        guide.install(shared,false);el('viewStatus').textContent='Fotografías de campo';el('fallback').hidden=false;el('canvas').hidden=true;
         el('fallbackViews').replaceChildren(...views.map((v,i)=>new Option(v.name,i)));
         const first=views.findIndex(v=>v.name===params.get('vista'));el('fallbackViews').selectedIndex=Math.max(0,first);
         const load=async()=>{const id=++picture,sample=views[el('fallbackViews').selectedIndex];status('Abriendo fotografía…');

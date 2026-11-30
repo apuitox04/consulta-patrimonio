@@ -1,4 +1,4 @@
-import {SurveyScene} from './scene.js?consulta=recorrido1';
+import {SurveyScene} from './scene.js?mesa=1';
 
 const el = id => document.getElementById(id);
 function addButton(parent, title, action) {
@@ -17,7 +17,10 @@ export function projectGuide(actions) {
   const documents = () => source.manifest.documents || [];
   const release = url => { if (url) URL.revokeObjectURL(url); };
   function setMode(interior, floor = '') {
-    el('interior').textContent = interior ? (source?.manifest.tour?.outsideLabel || 'Volver a la vista general') : 'Ver interior';
+    el('interior').title = interior ? (source?.manifest.tour?.outsideLabel || 'Volver a la vista general') : 'Ver interior';
+    el('interior').setAttribute('aria-label',el('interior').title);
+    el('interior').setAttribute('aria-pressed',String(interior));
+    el('sectionOptions').hidden=!interior;
     el('interior').onclick = () => actions.section(!interior);
     el('floorLabel').hidden = !interior || !source?.manifest.tour?.levels?.length;
     el('floor').value = floor;
@@ -109,7 +112,7 @@ export function projectGuide(actions) {
     const m = source.manifest, tour = m.tour || {};
     el('guide').hidden = false;
     el('guide').dataset.scene = String(hasScene);
-    el('tools').open = false;
+    el('systems').hidden = !hasScene;
     el('interior').hidden = !hasScene;
     el('floor').replaceChildren(new Option('Sección completa',''));
     for (const level of tour.levels || []) el('floor').add(new Option(level.title, level.code));
@@ -119,7 +122,7 @@ export function projectGuide(actions) {
     for (const doc of documents()) addButton(el('docList'), doc.title, () => openDocument(doc));
     el('docsBtn').hidden = !documents().length;
     el('surveyBtn').hidden = !m.survey || !hasScene;
-    el('surveyBtn').textContent = m.survey?.title || '';
+    el('surveyBtn').textContent = m.survey?.title || '';el('surveyGroup').hidden=!m.survey && !tour.cover;
     setMode(false);
     release(previewURL); previewURL = null;
     el('cover').hidden = true; el('coverImg').removeAttribute('src');
