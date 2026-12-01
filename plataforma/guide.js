@@ -1,4 +1,4 @@
-import {SurveyScene} from './scene.js?mesa=2';
+import {SurveyScene} from './scene.js?mesa=3';
 
 const el = id => document.getElementById(id);
 function addButton(parent, title, action) {

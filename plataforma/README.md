@@ -6,6 +6,8 @@ Plataforma estática para revisar modelos de distintos trabajos con sus fotograf
 
 El enlace completo abre el proyecto en su vista general. **Sección** abre la sección desplazable. Cuando el proyecto contiene plantas documentadas, el selector corta el modelo 1,20 m por encima de la cara superior del pavimento de referencia y lo encuadra en planta. Se trata de una altura de consulta. Se recupera la vista general al desactivar **Sección**.
 
+**Iniciar visita** abre la primera estación del proyecto y las flechas de la barra recorren las demás en el orden en que figuran en `views`. El contador y el pie de la ventana indican la estación actual y el total. Con la escena activa, las teclas ← y → cambian de estación. En cada estación, **Ver fotografía** abre la fotografía de campo asociada junto al modelo.
+
 En Maluenda, **Tramo bajo el mirador** abre la ficha BIM de E06 con su fotografía y el plano de desarrollo de la escalera. Las fichas también recuperan las fotos disponibles cuyo nombre figura entre sus fuentes. **Documentos** da acceso a los PDF publicados con el proyecto. La **Nube de puntos RGB** se carga bajo demanda en su propio marco local. **Compartir vista** conserva el encuadre, planta o profundidad del corte y pieza seleccionada. El explorador permite buscar piezas y abrir las observaciones. Las casillas controlan la visibilidad de los sistemas del modelo y el contador inferior indica cuántos elementos quedan visibles. **Compartir vista** conserva también los sistemas ocultos. La cuadrícula opcional es una guía visual de navegación.
 
 La portada, las plantas y los vínculos documentales se declaran en `proyecto.json`. Las claves opcionales se ilustran a continuación. Los códigos son los del campo `registro_patrimonial.code` de la pieza en el GLB. El valor de `cover` es el nombre de una vista con foto. Para abrir con una cámara guardada se puede indicar su nombre en `tour.openingView`. Al omitirla, el encuadre se calcula a partir de los límites del modelo.
@@ -56,7 +58,7 @@ Elige la vista y ajusta la cámara. **Observaciones → Guardar con este encuadr
 
 ### Revisar una pieza y devolver el hallazgo al autor
 
-Pulsa una pieza en la escena para ver su nombre. Pulsa ese nombre para consultar las propiedades que figuran en el modelo, incluido el GUID IFC cuando exista. **Buscar pieza** permite localizar un elemento interior por nombre, nivel o identificador y verlo aislado. **Sección vertical**, en el selector de vistas, abre un corte desplazable.
+Pulsa una pieza en la escena para ver su nombre; un clic fuera del modelo quita la selección. Pulsa ese nombre para consultar las propiedades que figuran en el modelo, incluido el GUID IFC cuando exista. **Buscar pieza** permite localizar un elemento interior por nombre, nivel o identificador y verlo aislado. **Sección vertical**, en el selector de vistas, abre un corte desplazable.
 
 Con la pieza seleccionada, **Anotar** guarda el comentario, la pieza y el encuadre. Para los proyectos abiertos por enlace, **Observaciones → Compartir** genera una dirección que recupera el comentario, la selección, el plano de corte y la fotografía activa en otro navegador. El enlace contiene una copia de esa observación y la clave del proyecto en el fragmento. Entrégalo sólo a quienes deban acceder al modelo. Los cambios posteriores requieren compartir un enlace nuevo. Los proyectos importados localmente conservan el intercambio mediante JSON.
 
@@ -74,4 +76,6 @@ El comando lee la carpeta de origen y crea `plataforma/casos/sala/` con los arch
 
 La ficha del proyecto separa las estaciones y las fuentes de los controles de navegación. En Maluenda se reutiliza el modelo publicado para el TFM. La variante GLB descargable aplica transparencia al material de vidrio claro de la presentación para poder ver la escalera detrás del panel. Esta decisión de representación conserva la geometría y las propiedades de los elementos. Las vistas comparativas son aproximadas. El contraste visual por sí solo no establece desviaciones métricas.
 
-Three.js, OrbitControls y GLTFLoader se distribuyen con su licencia MIT en `vendor/LICENSE`. La plataforma se sirve sin servicios de pago ni llamadas a modelos de IA.
+Un material metálico pulido y sin textura (metalicidad 1 y rugosidad de hasta 0,05) se trata como espejo plano. El visor calcula la reflexión en cada cara plana que ocupe al menos una décima parte de la superficie de la pieza. Sin ese paso el panel se dibujaría en negro, porque glTF no describe lo que refleja. La reflexión se obtiene del propio modelo y no modifica el GLB ni sus propiedades.
+
+Three.js, OrbitControls, GLTFLoader y Reflector se distribuyen con su licencia MIT en `vendor/LICENSE`. La plataforma se sirve sin servicios de pago ni llamadas a modelos de IA.

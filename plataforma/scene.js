@@ -1,3 +1,4 @@
+import {addMirrors} from './mirror.js';
 const T=window.THREE;
 export class SurveyScene{
   constructor(host){
@@ -79,9 +80,9 @@ export class SurveyScene{
     const result=gltf.scene;const box=new T.Box3().setFromObject(result);if(box.isEmpty()){this.dispose(result);throw Error('El modelo no contiene geometría visible.')}return result;
   }
   dispose(root){
-    if(!root)return;const resources=new Set();root.traverse(o=>{if(o.geometry)resources.add(o.geometry);for(const m of [].concat(o.material||[])){resources.add(m);for(const v of Object.values(m))if(v?.isTexture)resources.add(v)}});for(const r of resources)r.dispose();
+    if(!root)return;const resources=new Set();root.traverse(o=>{o.getRenderTarget?.().dispose();if(o.geometry)resources.add(o.geometry);for(const m of [].concat(o.material||[])){resources.add(m);for(const v of Object.values(m))if(v?.isTexture)resources.add(v)}});for(const r of resources)r.dispose();
   }
-  install(root){if(this.grid){this.scene.remove(this.grid);this.dispose(this.grid);this.grid=null}if(this.root){this.scene.remove(this.root);this.dispose(this.root)}this.root=root;this.scene.add(root);this.box=new T.Box3().setFromObject(root);this.scale=this.box.getSize(new T.Vector3()).length()||1;this.home()}
+  install(root){if(this.grid){this.scene.remove(this.grid);this.dispose(this.grid);this.grid=null}if(this.root){this.scene.remove(this.root);this.dispose(this.root)}this.root=root;addMirrors(root,this.camera);this.scene.add(root);this.box=new T.Box3().setFromObject(root);this.scale=this.box.getSize(new T.Vector3()).length()||1;this.home()}
   home(){this.frame(this.root)}
   pose(v){this.mode=v.mode==='eye'?'eye':'orbit';this.start=null;this.controls.enabled=this.mode==='orbit';this.camera.fov=v.fov||55;
     const eye=new T.Vector3().fromArray(v.eye),target=new T.Vector3().fromArray(v.target);

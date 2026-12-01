@@ -1,8 +1,8 @@
 import {SystemLayers,systemOf} from './systems.js';
-import {projectGuide} from './guide.js?mesa=2';
-import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=2';
+import {projectGuide} from './guide.js?mesa=3';
+import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=3';
 import {webModel} from './material.js';
-import {SurveyScene} from './scene.js?mesa=2';
+import {SurveyScene} from './scene.js?mesa=3';
 import {comparison} from './compare.js';
 import {Elements} from './elements.js';
 import {encodeReview,decodeReview} from './review.js';
@@ -126,7 +126,10 @@ async function restore(n){
 function selectView(i){
   floorCode='';guide.setMode(i===-2);clearPhoto();status('');el('received').hidden=true;markElement(null);el('cutBar').hidden=i!==-2;scene.cut(i===-2?Number(el('depth').value):null);currentView=i;el('station').value=String(i);
   const view=active.manifest.views[i];if(view)scene.pose(view);else if(i===-1 && active.manifest.tour?.openingView && active.manifest.views.some(v=>v.name===active.manifest.tour.openingView))scene.pose(active.manifest.views.find(v=>v.name===active.manifest.tour.openingView));else scene.home();
-  el('viewStatus').textContent=view?.name||(i===-2?'Sección vertical':'Modelo BIM · Vista general');el('photo').hidden=!view?.photo;el('motion').hidden=scene.mode!=='eye';
+  const total=active.manifest.views.length;el('route').hidden=!total||i===-2;el('tourStart').hidden=i>=0;
+  for(const id of ['prevStation','routeStep','nextStation'])el(id).hidden=i<0;
+  el('routeStep').textContent=(i+1)+' / '+total;el('prevStation').disabled=i<=0;el('nextStation').disabled=i>=total-1;
+  el('viewStatus').textContent=view?'Estación '+(i+1)+' de '+total+' · '+view.name:(i===-2?'Sección vertical':'Modelo BIM · Vista general');el('photo').hidden=!view?.photo;el('motion').hidden=scene.mode!=='eye';
 }
 async function openProject(source,newRecord=null){
   const id=++build;status('Abriendo el modelo…');
@@ -169,8 +172,10 @@ el('downloadModel').onclick=async()=>{
 function expandPhoto(){if(!photoURL)return;el('largeTitle').textContent=active.manifest.views[currentView]?.name||'Fotografía de campo';el('largeCaption').textContent=el('origin').textContent;el('largeImage').src=photoURL;el('largeImage').alt=el('image').alt;el('fullPhoto').showModal()}
 el('image').onclick=expandPhoto;el('image').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();expandPhoto()}};
 el('photo').onclick=showPhoto;el('station').onchange=e=>selectView(+e.target.value);el('home').onclick=()=>selectView(-1);
+el('tourStart').onclick=()=>selectView(0);el('prevStation').onclick=()=>selectView(currentView-1);el('nextStation').onclick=()=>selectView(currentView+1);
 el('forward').onclick=()=>scene.step(1);el('back').onclick=()=>scene.step(-1);
-document.addEventListener('keydown',e=>{if(scene?.mode!=='eye'||document.querySelector('dialog[open]')||['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement.tagName))return;if(['ArrowUp','ArrowDown','w','s'].includes(e.key)){e.preventDefault();scene.step(['ArrowUp','w'].includes(e.key)?1:-1)}});
+document.addEventListener('keydown',e=>{if(scene?.mode!=='eye'||document.querySelector('dialog[open]')||['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement.tagName))return;if(['ArrowUp','ArrowDown','w','s'].includes(e.key)){e.preventDefault();scene.step(['ArrowUp','w'].includes(e.key)?1:-1)}
+  else if(['ArrowLeft','ArrowRight'].includes(e.key)&&currentView>=0){const next=currentView+(e.key==='ArrowRight'?1:-1);if(active.manifest.views[next]){e.preventDefault();selectView(next)}}});
 async function listNotes(){
   const list=el('entries');list.replaceChildren();const records=await notesFor(active.id);
   for(const n of records.sort((a,b)=>a.time.localeCompare(b.time))){
