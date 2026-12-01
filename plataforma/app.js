@@ -1,5 +1,5 @@
 import {SystemLayers,systemOf} from './systems.js';
-import {projectGuide} from './guide.js?mesa=3';
+import {projectGuide} from './guide.js?mesa=4';
 import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=3';
 import {webModel} from './material.js';
 import {SurveyScene} from './scene.js?mesa=3';
@@ -20,6 +20,8 @@ async function showPhoto(){
     el('image').alt=sample.caption;el('caption').textContent=sample.caption;el('origin').textContent=sample.source||'';el('reference').hidden=false;compareFrames(true);
   }catch(e){if(id===picture){clearPhoto();status('No se pudo abrir la fotografía.')}}}
 let elements=null,solo=false;
+// Etiquetas de las condiciones documentales que el modelo declara por atributo.
+const conditions={REGULARIZADO:'Regularizada',MIXTO:'Mixta',ADOPTADO:'Adoptada',NO_ACREDITADO:'Sin acreditación métrica',OBSERVADA_EN_EVIDENCIA_ESPECIFICA_REFERENCIADA:'Observada en evidencia referenciada',REFERENCIADA_EN_FUENTE:'Referenciada en la fuente',NO_DETERMINADA:'No determinada'};
 let floorCode='';
 const layers = new SystemLayers(el('layerList'), el('allSystems'), () => {
   const item = elements?.selected;
@@ -99,9 +101,18 @@ el('searchBtn').onclick=()=>{el('lookup').showModal();el('term').value='';search
 el('term').oninput=search;el('unpick').onclick=()=>{if(solo)selectView(-1);else markElement(null)};
 el('properties').onclick=()=>{const item=elements.selected;if(!item)return;
   el('partTitle').textContent=item.title;const panel=el('partFields');panel.replaceChildren();
-  function field(k,v){if(!v)return;const p=document.createElement('p'),b=document.createElement('b');b.textContent=k;p.append(b,document.createTextNode(v));panel.append(p)}
+  function field(k,v){if(!v)return;const p=document.createElement('p'),b=document.createElement('b');b.textContent=k;p.append(b,document.createTextNode(v));panel.append(p);return b}
+  function chip(code){const s=document.createElement('span');s.className='cond';s.textContent=conditions[code]||String(code).replace(/_/g,' ').toLowerCase();return s}
   field('Identificación',[item.code,item.type,item.level].filter(Boolean).join(' · '));field('Identificador IFC',item.node.userData.guid);
-  const f=item.record.fields||{};for(const [key,label] of [['position','Posición'],['shape','Forma'],['thickness','Espesor']])field(label,f[key]?.statement);
+  const f=item.record.fields||{};
+  for(const [key,label] of [['visible_presence','Presencia visible'],['position','Posición'],['shape','Forma'],['thickness','Espesor']]){
+    const data=f[key],title=field(label,data?.statement);if(!title)continue;
+    if(data.condition)title.append(chip(data.condition));
+    const zones=(Array.isArray(data.zones)?data.zones:[]).filter(z=>z&&typeof z.statement==='string');if(!zones.length)continue;
+    const list=document.createElement('ul');list.className='zones';panel.append(list);
+    for(const z of zones){const li=document.createElement('li'),name=document.createElement('b');name.textContent=z.zone||'Zona';if(z.condition)name.append(chip(z.condition));li.append(name,document.createTextNode(z.statement));list.append(li)}
+  }
+  field('Registros de origen',(item.record.fuentes||[]).filter(x=>typeof x==='string').join(', '));
   guide.evidence(item);el('fitPart').textContent=solo?'Ver edificio completo':'Aislar y acercar';el('detail').show();
 };
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && el('detail').open && !document.querySelector('dialog:modal'))el('detail').close()});

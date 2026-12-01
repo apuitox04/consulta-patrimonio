@@ -100,7 +100,9 @@ export function projectGuide(actions) {
   function evidence(item) {
     const panel = el('partEvidence'); panel.replaceChildren();
     const linked = features().find(f => f.code === item.code);
-    const filenames = item.record.fuentes || [];
+    // Photographs are linked by the file names the record cites, in its sources or in its statements.
+    const cited = Object.values(item.record.fields || {}).flatMap(f => String(f?.statement || '').match(/[\w-]+\.(?:jpe?g|png)/gi) || []);
+    const filenames = [...(item.record.fuentes || []), ...cited];
     for (const v of views().filter(v => v.photo && (v.name === linked?.view || filenames.some(f => f && v.caption?.includes(f))))) {
       addButton(panel, 'Ver fotografía · ' + v.name, () => showPhoto(v));
     }
