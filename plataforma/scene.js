@@ -16,6 +16,7 @@ export class SurveyScene{
       this.camera.quaternion.setFromEuler(a);this.start=[e.pointerId,e.clientX,e.clientY];this.render();
     });
     for(const event of ['pointerup','pointercancel','lostpointercapture'])this.renderer.domElement.addEventListener(event,()=>this.start=null);
+    this.renderer.domElement.addEventListener('wheel',e=>{if(this.mode!=='eye')return;e.preventDefault();this.zoomBy(e.deltaY>0?1.08:.93)},{passive:false});
     new ResizeObserver(()=>this.resize()).observe(host);this.resize();
   }
   zoomBy(factor){

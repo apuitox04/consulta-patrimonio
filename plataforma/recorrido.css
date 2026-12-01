@@ -107,3 +107,5 @@ dialog p,#matches,#partFields p,.comparing figcaption span,#fullPhoto p{color:#c
 #cutBar input{accent-color:#81b7ef}
 #cutBar[hidden]+#sectionOptions{top:65px}
 @media(max-width:760px){#toolbar #interior{font-size:12px;padding:5px}#toolbar #interior .ic{width:15px}#cutBar[hidden]+#sectionOptions{top:56px}}
+#detail[open]{display:flex;flex-direction:column}#detail>form,#partEvidence,#fitPart{flex:none}#partFields{overflow:auto;min-height:0;overscroll-behavior:contain}
+#tools{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line)}

@@ -58,19 +58,28 @@ export async function importFiles(input,folder){
 }
 export const storeProject=record=>query('projects',s=>s.add(record),true);
 export function localSource(record){return {id:record.id,manifest:record.manifest,read:async name=>record.files[name].arrayBuffer()}}
+// Total is only trusted when the body arrives unencoded; otherwise only the received size is reported.
+async function download(response,progress){
+  if(!progress||!response.body)return new Uint8Array(await response.arrayBuffer());
+  const total=response.headers.get('content-encoding')?0:Number(response.headers.get('content-length'))||0;
+  const reader=response.body.getReader(),parts=[];let size=0;
+  for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);size+=value.length;progress(size,total)}
+  const bytes=new Uint8Array(size);let at=0;for(const part of parts){bytes.set(part,at);at+=part.length}
+  return bytes;
+}
 export async function linkedSource(token,project){
   if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(project))throw Error('Código de proyecto no válido.');
   let aliases={};
   if(!/^[A-Za-z0-9_-]{22}$/.test(token))throw Error('El enlace no contiene una clave válida.');
   const raw=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'=='),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
-  async function read(name){
+  async function read(name,progress){
     if(!/^[a-z0-9_-]+$/.test(name))throw Error('Referencia no válida');
     const shared=Object.hasOwn(aliases,name);
     if(shared&&!/^[a-z0-9_-]+$/.test(aliases[name]))throw Error('Referencia de archivo no válida.');
     const path=shared?'../datos/'+aliases[name]+'.bin':'./casos/'+project+'/'+name+'.bin';
     const response=await fetch(path);if(!response.ok)throw Error('Falta un archivo del proyecto.');
-    const bytes=new Uint8Array(await response.arrayBuffer());
+    const bytes=await download(response,progress);
     const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:new TextEncoder().encode(shared?aliases[name]:name)},key,bytes.slice(12));
     return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   }

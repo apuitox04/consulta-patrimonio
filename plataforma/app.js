@@ -1,8 +1,8 @@
 import {SystemLayers,systemOf} from './systems.js';
-import {projectGuide} from './guide.js?mesa=1';
-import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=1';
+import {projectGuide} from './guide.js?mesa=2';
+import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=2';
 import {webModel} from './material.js';
-import {SurveyScene} from './scene.js?mesa=1';
+import {SurveyScene} from './scene.js?mesa=2';
 import {comparison} from './compare.js';
 import {Elements} from './elements.js';
 import {encodeReview,decodeReview} from './review.js';
@@ -85,7 +85,7 @@ function bindSelection(){
   canvas.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)moved=true});
   canvas.addEventListener('pointercancel',()=>{start=null});
   canvas.addEventListener('pointerup',e=>{if(!e.isPrimary||!start||moved)return;start=null;
-    const hit=elements?.hit(e);if(hit){markElement(hit.id,solo);el('properties').click()}
+    const hit=elements?.hit(e);if(hit){markElement(hit.id,solo);el('properties').click()}else if(elements?.selected&&!solo)markElement(null)
   });
 }
 function search(){
@@ -134,7 +134,7 @@ async function openProject(source,newRecord=null){
   try{
     if(!scene){scene=new SurveyScene(el('canvas'));bindSelection()}
     status('Descargando geometría y texturas…');
-    const raw=await source.read(source.manifest.model);
+    const raw=await source.read(source.manifest.model,(got,total)=>{if(id===build)status('Descargando geometría y texturas… '+(total?Math.min(100,Math.round(100*got/total))+' %':(got/1048576).toFixed(1)+' MB'))});
     source.fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
     const binary=webModel(raw,source.manifest.presentation);
     status('Preparando la escena 3D…');model=await scene.decode(binary);
