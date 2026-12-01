@@ -24,6 +24,16 @@ La portada, las plantas y los vínculos documentales se declaran en `proyecto.js
 }
 ```
 
+## Portada y marca
+
+Un enlace compartido abre primero la portada del proyecto: nombre, fotografía de portada, número de estaciones y documentos y el avance de la descarga. Al terminar ofrece **Explorar el modelo** e **Iniciar visita**. Los enlaces que ya llevan una vista o una observación entran directamente en ella.
+
+`proyecto.json` admite dos claves opcionales para la presentación. `summary` es un texto breve que se muestra en la portada. `brand` sustituye el nombre de la cabecera y, si se indica, el icono por un logotipo PNG, JPEG o WebP de la carpeta del proyecto.
+
+```json
+{ "summary": "Levantamiento y modelo del edificio.", "brand": {"name": "Estudio", "logo": "marca/logo.png"} }
+```
+
 ## Herramientas
 
 **Medir distancia** marca dos puntos sobre el modelo y da la distancia, su componente horizontal y el desnivel. Las unidades son las de la escena glTF, en metros. La lectura es una distancia sobre la geometría del modelo. Junto a cada extremo se indica la pieza señalada y la condición documental de su posición, que es el respaldo que tiene esa lectura. La medición no se guarda en las observaciones ni en los enlaces. Se termina con × o con Escape.
@@ -62,7 +72,7 @@ Para asociar fotografías y puntos de vista, coloca `proyecto.json`, el GLB y la
 
 ## Revisar y compartir observaciones
 
-Elige la vista y ajusta la cámara. **Observaciones → Guardar con este encuadre** registra el texto, la cámara y la referencia fotográfica activa. Al pulsar una observación se recupera ese encuadre. **Exportar observaciones** descarga un JSON que otro revisor puede importar desde ese mismo panel. La aplicación comprueba la huella SHA‑256 del GLB de origen y omite observaciones ya incorporadas. Cuando los dos proyectos definen la misma estación por nombre, se recupera también el vínculo a su fotografía. Los comentarios se comparten mediante ese archivo. No se envían a GitHub.
+Elige la vista y ajusta la cámara. **Observaciones → Guardar con este encuadre** registra el texto, la cámara y la referencia fotográfica activa. Al pulsar una observación se recupera ese encuadre. **Exportar observaciones** descarga un JSON que otro revisor puede importar desde ese mismo panel. La aplicación comprueba la huella SHA‑256 del GLB de origen y omite observaciones ya incorporadas. Cuando los dos proyectos definen la misma estación por nombre, se recupera también el vínculo a su fotografía. Los comentarios se comparten mediante ese archivo. No se envían a GitHub. **Informe para imprimir** compone una página con cada observación, su fecha y una imagen de la vista guardada, y abre el diálogo de impresión del navegador para imprimirla o guardarla como PDF.
 
 ### Revisar una pieza y devolver el hallazgo al autor
 

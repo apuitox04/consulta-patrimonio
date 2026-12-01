@@ -38,6 +38,9 @@ export function check(manifest){
     if(v.photo!==undefined&&(typeof v.photo!=='string'||typeof v.caption!=='string'))throw Error('Cada fotografía requiere una ruta y un pie.');
   }
   if(manifest.documents!==undefined && (!Array.isArray(manifest.documents)||manifest.documents.some(d=>!d || typeof d.title!=='string'|| typeof d.file!=='string')))throw Error('Revisa los documentos del proyecto.');
+  const brand=manifest.brand;
+  if(brand!==undefined&&(!brand||typeof brand!=='object'||[brand.name,brand.logo].some(x=>x!==undefined&&typeof x!=='string')))throw Error('Revisa la marca del proyecto.');
+  if(manifest.summary!==undefined&&typeof manifest.summary!=='string')throw Error('El resumen del proyecto debe ser un texto.');
   const tour=manifest.tour;
   if(tour && [tour.levels,tour.featured].some(rows=>rows!==undefined && (!Array.isArray(rows)||rows.some(r=>!r||typeof r.code!=='string'||typeof r.title!=='string'))))throw Error('Revisa las plantas y los elementos del recorrido.');
   return manifest;
@@ -50,6 +53,7 @@ export async function importFiles(input,folder){
   else {const file=input[0];manifest={version:1,name:file.name.replace(/\.glb$/i,''),model:file.name,views:[]}}
   const needed=[manifest.model,...manifest.views.map(v=>v.photo).filter(Boolean),...(manifest.documents||[]).map(d=>d.file)];
   if(manifest.survey)needed.push(manifest.survey.file);
+  if(manifest.brand?.logo)needed.push(manifest.brand.logo);
   for(const p of needed)if(!files.has(p))throw Error('Falta el archivo '+p);
   const model=files.get(manifest.model);const header=new DataView(await model.slice(0,12).arrayBuffer());
   if(header.byteLength<12||header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||header.getUint32(8,true)!==model.size)throw Error('Se requiere un GLB 2.0 íntegro.');

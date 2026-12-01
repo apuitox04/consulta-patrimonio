@@ -89,6 +89,10 @@ def prepare(source_dir, cases, slug, site):
     if "survey" in manifest:
         files["captura"] = source(manifest["survey"]["file"])
         manifest["survey"]["file"] = "captura"
+    brand = manifest.get("brand")
+    if isinstance(brand, dict) and "logo" in brand:
+        files["marca"] = source(brand["logo"])
+        brand["logo"] = "marca"
     manifest.pop("sharedAssets", None)
     manifest.update(id=slug, model="modelo")
     key = os.urandom(16)

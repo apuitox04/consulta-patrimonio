@@ -120,3 +120,33 @@ dialog p,#matches,#partFields p,.comparing figcaption span,#fullPhoto p{color:#c
 #legend span{display:flex;align-items:center;gap:8px}#legend i{width:12px;height:12px;border-radius:2px;flex:none}#legend small{margin-left:auto;padding-left:14px;font:11px Consolas,monospace;color:var(--muted)}
 #theme{width:100%;font-size:13px;padding:6px 8px}#cameraTools #measure{border-top:1px solid var(--line);border-radius:0}
 @media(max-width:760px){#stack{left:8px;top:8px;max-width:calc(100% - 64px)}#measureBar small{max-width:230px}}
+@font-face{font-family:Instrument Serif;src:url(instrument-serif.woff2) format("woff2");font-weight:400;font-display:swap}
+#welcome{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:24px;overflow:auto;background:radial-gradient(ellipse at 50% 40%,#2c3741,#1a222a 70%)}
+.welcomeCard{display:grid;grid-template-columns:1fr;width:min(520px,100%);background:var(--panel);border:1px solid #475461;border-radius:10px;overflow:hidden;box-shadow:0 18px 60px #0007}
+.welcomeCard.picture{grid-template-columns:minmax(0,5fr) minmax(0,6fr);width:min(940px,100%)}
+.welcomeMedia{display:none;background:#1b232b;min-height:360px}.picture .welcomeMedia{display:block}
+#welcomeImg{width:100%;height:100%;object-fit:cover;display:block}
+.welcomeText{padding:34px 34px 30px;display:flex;flex-direction:column;gap:12px;justify-content:center}
+#welcomeBrand{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);font-weight:600}
+#welcomeName{font:400 36px/1.08 "Instrument Serif",Georgia,serif;letter-spacing:-.005em;margin:0;text-wrap:balance}
+#welcomeLead{margin:0;color:#c4cfd6;font-size:14px}#welcomeLead:empty{display:none}
+#welcomeFacts{list-style:none;margin:4px 0;padding:0;display:grid;gap:5px;color:var(--muted);font-size:13px}
+#welcomeFacts b{display:inline-block;min-width:2.2em;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+#welcomeProgress{height:4px;border-radius:2px;background:#33404b;overflow:hidden}#welcomeBar{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+#welcomeStatus{margin:0;min-height:1.4em;font-size:12px;color:var(--muted)}
+#welcomeActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}#welcomeActions button{padding:9px 16px;font-weight:600}
+#brandLogo{height:26px;max-width:120px;object-fit:contain}
+#notebook button{margin:0 4px 6px 0}
+#report{display:none}
+@media(max-width:760px){#welcome{padding:10px;place-items:start center}.welcomeCard.picture{grid-template-columns:1fr}.welcomeMedia{min-height:0;height:30dvh}.welcomeText{padding:20px}#welcomeName{font-size:28px}}
+@media(prefers-reduced-motion:reduce){#welcomeBar{transition:none}}
+@media print{
+:root,body{background:#fff!important;color:#111;overflow:visible}
+body>*:not(#report){display:none!important}
+#report{display:block;font:11pt/1.45 "DM Sans",Arial,sans-serif;color:#111}
+#report h1{font:400 24pt/1.1 "Instrument Serif",Georgia,serif;margin:0}#report .head p{color:#555;margin:3pt 0 14pt;font-size:10pt}
+#report article{break-inside:avoid;margin:0 0 14pt;padding-top:10pt;border-top:1px solid #bbb}
+#report h2{font:600 12pt "DM Sans",Arial,sans-serif;margin:0 0 6pt}
+#report img{display:block;max-width:100%;max-height:92mm;border:1px solid #ccc;margin-bottom:6pt}
+#report p{white-space:pre-wrap;margin:0 0 4pt;color:#111;font-size:11pt}#report small{color:#555;font-size:9pt}
+}

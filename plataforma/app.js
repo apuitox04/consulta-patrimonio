@@ -1,15 +1,49 @@
-import {SystemLayers,systemOf} from './systems.js?mesa=5';
-import {projectGuide} from './guide.js?mesa=5';
-import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=5';
-import {webModel} from './material.js?mesa=5';
-import {SurveyScene} from './scene.js?mesa=5';
-import {comparison} from './compare.js?mesa=5';
-import {Elements} from './elements.js?mesa=5';
-import {encodeReview,decodeReview} from './review.js?mesa=5';
+import {SystemLayers,systemOf} from './systems.js?mesa=6';
+import {projectGuide} from './guide.js?mesa=6';
+import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=6';
+import {webModel} from './material.js?mesa=6';
+import {SurveyScene} from './scene.js?mesa=6';
+import {comparison} from './compare.js?mesa=6';
+import {Elements} from './elements.js?mesa=6';
+import {encodeReview,decodeReview} from './review.js?mesa=6';
 const el=id=>document.getElementById(id);
 const compareFrames=comparison(document.querySelector('main'),el('modelSlot'),el('photoSlot'),el('canvas'),el('image'));
 let scene,active,shared,currentView=-1,build=0,picture=0,photoURL=null,showing=false;
-function status(msg){el('notice').textContent=msg;el('notice').hidden=!msg}
+function status(msg,ratio){
+  el('notice').textContent=msg;el('notice').hidden=!msg||!el('welcome').hidden;el('welcomeStatus').textContent=msg;
+  if(ratio!=null){const done=Math.round(100*Math.min(1,ratio));el('welcomeBar').style.width=done+'%';el('welcomeProgress').setAttribute('aria-valuenow',done)}
+}
+// Marca del proyecto: nombre y logotipo opcionales declarados en proyecto.json.
+let brandURL=null,brandOf=null,welcomeURL=null;
+async function applyBrand(source){
+  if(brandOf===source)return;brandOf=source;const brand=source.manifest.brand||{};
+  const name=typeof brand.name==='string'&&brand.name.trim()?brand.name.trim():'Consulta BIM';
+  document.querySelector('#projects b').textContent=name;el('welcomeBrand').textContent=name;
+  if(brandURL){URL.revokeObjectURL(brandURL);brandURL=null}el('brandLogo').hidden=true;el('brandIcon').removeAttribute('hidden');
+  if(typeof brand.logo!=='string')return;
+  try{const bytes=await source.read(brand.logo);if(brandOf!==source)return;
+    brandURL=URL.createObjectURL(new Blob([bytes]));el('brandLogo').src=brandURL;el('brandLogo').hidden=false;el('brandIcon').setAttribute('hidden','')}
+  catch{/* El nombre basta cuando el logotipo no está disponible. */}
+}
+function fact(count,label){const li=document.createElement('li'),b=document.createElement('b');b.textContent=count;li.append(b,label);el('welcomeFacts').append(li)}
+// Portada que presenta el proyecto mientras se descarga el modelo.
+function welcome(source){
+  const m=source.manifest,cover=m.views.find(v=>v.name===m.tour?.cover&&v.photo);
+  applyBrand(source);el('welcomeName').textContent=m.name;el('welcomeLead').textContent=typeof m.summary==='string'?m.summary:'';
+  el('welcomeFacts').replaceChildren();
+  if(m.views.length)fact(m.views.length,m.views.length===1?'estación de visita':'estaciones de visita');
+  if(m.documents?.length)fact(m.documents.length,m.documents.length===1?'documento':'documentos');
+  if(m.survey)fact('+',m.survey.title||'Nube de puntos');
+  el('welcomeActions').hidden=true;el('welcomeProgress').hidden=false;el('welcomeBar').style.width='0';el('enterTour').hidden=!m.views.length;
+  document.querySelector('.welcomeCard').classList.toggle('picture',!!cover);el('welcome').hidden=false;el('notice').hidden=true;
+  if(cover)source.read(cover.photo).then(bytes=>{if(el('welcome').hidden)return;
+    welcomeURL=URL.createObjectURL(new Blob([bytes]));el('welcomeImg').src=welcomeURL;el('welcomeImg').alt=cover.caption;el('welcomeImg').hidden=false}).catch(()=>{});
+}
+function closeWelcome(){
+  el('welcome').hidden=true;el('notice').hidden=!el('notice').textContent;el('welcomeImg').hidden=true;el('welcomeImg').removeAttribute('src');
+  if(welcomeURL){URL.revokeObjectURL(welcomeURL);welcomeURL=null}
+}
+el('enterModel').onclick=closeWelcome;el('enterTour').onclick=()=>{closeWelcome();selectView(0)};
 function errorText(e){return e.name==='QuotaExceededError'?'El navegador no tiene espacio para guardar este proyecto.':e.message||'No se pudo completar la operación.'}
 function clearPhoto(){compareFrames(false);picture++;showing=false;el('image').removeAttribute('src');el('reference').hidden=true;el('photo').textContent='Ver fotografía';el('photo').setAttribute('aria-pressed','false');if(photoURL)URL.revokeObjectURL(photoURL);photoURL=null}
 async function showPhoto(){
@@ -194,14 +228,14 @@ async function openProject(source,newRecord=null){
   try{
     if(!scene){scene=new SurveyScene(el('canvas'));bindSelection()}
     status('Descargando geometría y texturas…');
-    const raw=await source.read(source.manifest.model,(got,total)=>{if(id===build)status('Descargando geometría y texturas… '+(total?Math.min(100,Math.round(100*got/total))+' %':(got/1048576).toFixed(1)+' MB'))});
+    const raw=await source.read(source.manifest.model,(got,total)=>{if(id===build)status('Descargando geometría y texturas… '+(total?Math.min(100,Math.round(100*got/total))+' %':(got/1048576).toFixed(1)+' MB'),total?got/total:null)});
     source.fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
     const binary=webModel(raw,source.manifest.presentation);
     status('Preparando la escena 3D…');model=await scene.decode(binary);
     if(id!==build){scene.dispose(model);return}
     if(newRecord)await storeProject(newRecord);
     if(id!==build){scene.dispose(model);return}
-    elements?.dispose();measuring=false;measured=[];el('measureBar').hidden=true;el('measure').setAttribute('aria-pressed','false');el('theme').value='';el('legend').hidden=true;el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);layers.populate(elements.items.values());el('backing').hidden=![...elements.items.values()].some(i=>Object.values(i.record.fields||{}).some(f=>f?.condition));panel(!matchMedia('(max-width:760px)').matches);el('cameraTools').hidden=false;el('grid').setAttribute('aria-pressed','false');el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;el('station').replaceChildren(new Option('Vista general','-1'));
+    elements?.dispose();measuring=false;measured=[];el('measureBar').hidden=true;el('measure').setAttribute('aria-pressed','false');el('theme').value='';el('legend').hidden=true;el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);layers.populate(elements.items.values());el('backing').hidden=![...elements.items.values()].some(i=>Object.values(i.record.fields||{}).some(f=>f?.condition));panel(!matchMedia('(max-width:760px)').matches);el('cameraTools').hidden=false;el('grid').setAttribute('aria-pressed','false');el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;applyBrand(source);el('station').replaceChildren(new Option('Vista general','-1'));
     source.manifest.views.forEach((v,i)=>el('station').add(new Option(v.name,String(i))));
     el('toolbar').hidden=false;el('notes').disabled=false;el('station').disabled=false;el('station').add(new Option('Sección','-2'));
     guide.install(source,true);el('shareView').hidden=source!==shared;selectView(-1);el('catalog').close();document.body.dataset.ready='true';
@@ -250,6 +284,29 @@ el('saveNote').onclick=async()=>{const text=el('note').value.trim();if(!text){el
 el('export').onclick=async()=>{const records=await notesFor(active.id);const data={version:1,project:active.manifest.name,modelSha256:active.fingerprint,observations:records};
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='observaciones.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)};
 el('loadNotes').onclick=()=>el('noteFile').click();
+// Informe imprimible: una imagen de la vista guardada por cada observación.
+el('reportBtn').onclick=async()=>{
+  const records=(await notesFor(active.id)).sort((a,b)=>a.time.localeCompare(b.time)),button=el('reportBtn'),page=el('report'),urls=[];
+  if(!records.length){el('noteStatus').textContent='Todavía no hay observaciones guardadas.';return}
+  const before={station:active.manifest.views[currentView]?.name||'',camera:scene.snapshot(),photo:showing,element:elements.selected?.id||null,cut:scene.cutValue,cutAxis:scene.cutAxis,cutFlip:scene.cutFlip,theme:el('theme').value,floor:floorCode,solo,hiddenSystems:[...layers.hidden]};
+  const add=(parent,tag,text)=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node};
+  button.disabled=true;el('noteStatus').textContent='Preparando el informe…';
+  try{
+    page.replaceChildren();const head=add(page,'div','');head.className='head';add(head,'h1',active.manifest.name);
+    add(head,'p','Informe de observaciones · '+new Date().toLocaleDateString('es',{dateStyle:'long'})+' · '+document.querySelector('#projects b').textContent);
+    for(const [k,n] of records.entries()){
+      await restore({...n,photo:false});
+      const url=URL.createObjectURL(await scene.capture());urls.push(url);
+      const item=n.element?elements.items.get(n.element):null,entry=add(page,'article','');
+      add(entry,'h2',(k+1)+'. '+(item?[item.title,item.code].filter(Boolean).join(' · '):n.station||'Vista general'));
+      const image=add(entry,'img','');image.src=url;image.alt='Vista guardada con la observación '+(k+1);
+      add(entry,'p',n.text);add(entry,'small',new Date(n.time).toLocaleString('es',{dateStyle:'medium',timeStyle:'short'})+(item&&n.station?' · '+n.station:''));
+    }
+    await restore(before);await Promise.all([...page.querySelectorAll('img')].map(image=>image.decode().catch(()=>{})));
+    el('noteStatus').textContent='';el('notebook').close();window.print();
+  }catch(e){el('noteStatus').textContent=errorText(e)}
+  finally{button.disabled=false;setTimeout(()=>urls.forEach(url=>URL.revokeObjectURL(url)),120000)}
+};
 el('noteFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const total=await importNotes(active.id,JSON.parse(await f.text()),active.fingerprint,active.manifest);await listNotes();el('noteStatus').textContent='Observaciones incorporadas: '+total}
   catch(err){el('noteStatus').textContent=errorText(err)}};
@@ -258,8 +315,10 @@ async function start(){
     const [token,review]=location.hash.slice(1).split('~');const params=new URLSearchParams(location.search);
     try{shared=await linkedSource(token,params.get('p')||'torre')}
     catch{status('');await projects('No se pudo abrir la ficha compartida. Comprueba la conexión y el enlace completo.');return}
+    const direct=!!review||params.has('vista');if(!direct)welcome(shared);
     try{await openProject(shared)}
     catch(e){
+      closeWelcome();
       const views=shared.manifest.views.filter(v=>v.photo);
       if(views.length){
         el('name').textContent=shared.manifest.name;
@@ -277,6 +336,7 @@ async function start(){
     }
     if(review){try{const n=decodeReview(review,active.fingerprint);await restore(n);el('receivedText').textContent=n.text;el('received').hidden=!n.text}catch(e){status(errorText(e))}}
     else if(params.has('vista')){const i=active.manifest.views.findIndex(v=>v.name===params.get('vista'));if(i>=0){selectView(i);if(params.get('foto')==='1')await showPhoto()}}
+    else{fact(elements.items.size,'elementos del modelo');el('welcomeProgress').hidden=true;el('welcomeActions').hidden=false;el('enterModel').focus()}
     return;
   }
   status('');await projects();

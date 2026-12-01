@@ -1,4 +1,4 @@
-import {addMirrors} from './mirror.js?mesa=5';
+import {addMirrors} from './mirror.js?mesa=6';
 const T=window.THREE;
 export class SurveyScene{
   constructor(host){
