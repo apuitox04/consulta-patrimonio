@@ -1,11 +1,11 @@
-import {SystemLayers,systemOf} from './systems.js';
-import {projectGuide} from './guide.js?mesa=4';
-import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=3';
-import {webModel} from './material.js';
-import {SurveyScene} from './scene.js?mesa=3';
-import {comparison} from './compare.js';
-import {Elements} from './elements.js';
-import {encodeReview,decodeReview} from './review.js';
+import {SystemLayers,systemOf} from './systems.js?mesa=5';
+import {projectGuide} from './guide.js?mesa=5';
+import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=5';
+import {webModel} from './material.js?mesa=5';
+import {SurveyScene} from './scene.js?mesa=5';
+import {comparison} from './compare.js?mesa=5';
+import {Elements} from './elements.js?mesa=5';
+import {encodeReview,decodeReview} from './review.js?mesa=5';
 const el=id=>document.getElementById(id);
 const compareFrames=comparison(document.querySelector('main'),el('modelSlot'),el('photoSlot'),el('canvas'),el('image'));
 let scene,active,shared,currentView=-1,build=0,picture=0,photoURL=null,showing=false;
@@ -23,6 +23,52 @@ let elements=null,solo=false;
 // Etiquetas de las condiciones documentales que el modelo declara por atributo.
 const conditions={REGULARIZADO:'Regularizada',MIXTO:'Mixta',ADOPTADO:'Adoptada',NO_ACREDITADO:'Sin acreditación métrica',OBSERVADA_EN_EVIDENCIA_ESPECIFICA_REFERENCIADA:'Observada en evidencia referenciada',REFERENCIADA_EN_FUENTE:'Referenciada en la fuente',NO_DETERMINADA:'No determinada'};
 let floorCode='';
+const conditionName=code=>conditions[code]||(code?String(code).replace(/_/g,' ').toLowerCase():'Sin condición registrada');
+function chip(code){const s=document.createElement('span');s.className='cond';s.textContent=conditionName(code);return s}
+// Colores de la paleta Okabe-Ito, distinguibles con las alteraciones más comunes de la visión del color.
+const palette={REGULARIZADO:'#009e73',MIXTO:'#e69f00',ADOPTADO:'#56b4e9',NO_ACREDITADO:'#8a949c',OBSERVADA_EN_EVIDENCIA_ESPECIFICA_REFERENCIADA:'#009e73',REFERENCIADA_EN_FUENTE:'#56b4e9',NO_DETERMINADA:'#8a949c','':'#5d666e'};
+function paint(attribute){
+  const option=[...el('theme').options].find(o=>o.value&&o.value===attribute);attribute=option?attribute:'';
+  el('theme').value=attribute;elements.paint(attribute,palette);const box=el('legend');box.hidden=!attribute;box.replaceChildren();
+  if(attribute){
+    const title=document.createElement('strong');title.textContent='Respaldo · '+option.text;box.append(title);
+    for(const [code,count] of elements.tally(attribute)){
+      const row=document.createElement('span'),mark=document.createElement('i'),total=document.createElement('small');
+      mark.style.background=palette[code]||palette[''];total.textContent=count;row.append(mark,conditionName(code),total);box.append(row);
+    }
+  }
+  scene.render();
+}
+el('theme').onchange=()=>paint(el('theme').value);
+let measuring=false,measured=[];
+const metres=v=>v.toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2})+' m';
+function showMeasure(){
+  el('measureBar').hidden=!measuring;el('measure').setAttribute('aria-pressed',String(measuring));scene.measure(measuring?measured.map(m=>m.point):null);
+  const ends=el('measureEnds');ends.replaceChildren();el('measureParts').textContent='';el('measureClear').disabled=!measured.length;
+  if(measured.length<2)el('measureValue').textContent=measured.length?'Marca el segundo punto':'Marca dos puntos del modelo';
+  else{
+    const [a,b]=measured.map(m=>m.point);el('measureValue').textContent=metres(a.distanceTo(b));
+    el('measureParts').textContent='Horizontal '+metres(Math.hypot(b.x-a.x,b.z-a.z))+' · Desnivel '+metres(Math.abs(b.y-a.y));
+  }
+  for(const m of measured){
+    const row=document.createElement('span');row.textContent=[m.item?.title,m.item?.code].filter(Boolean).join(' · ')||'Punto del modelo';
+    const code=m.item?.record.fields?.position?.condition;if(code)row.append(chip(code));ends.append(row);
+  }
+}
+function endMeasure(){measuring=false;measured=[];showMeasure()}
+el('measure').onclick=()=>{measuring=!measuring;measured=[];showMeasure()};
+el('measureClear').onclick=()=>{measured=[];showMeasure()};el('measureEnd').onclick=endMeasure;
+function applyCut(){
+  scene.cut(+el('depth').value,el('cutAxis').value,el('cutFlip').checked);
+  el('viewStatus').textContent=el('cutAxis').value==='y'?'Sección horizontal':'Sección vertical';
+}
+el('cutAxis').onchange=applyCut;el('cutFlip').onchange=applyCut;
+el('snapshot').onclick=async()=>{
+  try{
+    const url=URL.createObjectURL(await scene.capture()),a=document.createElement('a');
+    a.href=url;a.download=(active.manifest.name+' - '+el('viewStatus').textContent).replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+  }catch(e){status(errorText(e))}
+};
 const layers = new SystemLayers(el('layerList'), el('allSystems'), () => {
   const item = elements?.selected;
   if (item && layers.hidden.has(systemOf(item))) markElement(null);
@@ -54,7 +100,7 @@ el('grid').onclick=()=>{
 };
 const guide=projectGuide({
   section(inside) {
-    if(inside)el('depth').value=active.manifest.tour?.sectionDepth??70;
+    if(inside){el('depth').value=active.manifest.tour?.sectionDepth??70;el('cutAxis').value='z';el('cutFlip').checked=false}
     selectView(inside?-2:-1);
   },
   floor: selectFloor,
@@ -87,6 +133,7 @@ function bindSelection(){
   canvas.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)moved=true});
   canvas.addEventListener('pointercancel',()=>{start=null});
   canvas.addEventListener('pointerup',e=>{if(!e.isPrimary||!start||moved)return;start=null;
+    if(measuring){const hit=elements?.pick(e);if(hit){if(measured.length>1)measured=[];measured.push(hit);showMeasure()}return}
     const hit=elements?.hit(e);if(hit){markElement(hit.id,solo);el('properties').click()}else if(elements?.selected&&!solo)markElement(null)
   });
 }
@@ -102,7 +149,6 @@ el('term').oninput=search;el('unpick').onclick=()=>{if(solo)selectView(-1);else 
 el('properties').onclick=()=>{const item=elements.selected;if(!item)return;
   el('partTitle').textContent=item.title;const panel=el('partFields');panel.replaceChildren();
   function field(k,v){if(!v)return;const p=document.createElement('p'),b=document.createElement('b');b.textContent=k;p.append(b,document.createTextNode(v));panel.append(p);return b}
-  function chip(code){const s=document.createElement('span');s.className='cond';s.textContent=conditions[code]||String(code).replace(/_/g,' ').toLowerCase();return s}
   field('Identificación',[item.code,item.type,item.level].filter(Boolean).join(' · '));field('Identificador IFC',item.node.userData.guid);
   const f=item.record.fields||{};
   for(const [key,label] of [['visible_presence','Presencia visible'],['position','Posición'],['shape','Forma'],['thickness','Espesor']]){
@@ -115,32 +161,32 @@ el('properties').onclick=()=>{const item=elements.selected;if(!item)return;
   field('Registros de origen',(item.record.fuentes||[]).filter(x=>typeof x==='string').join(', '));
   guide.evidence(item);el('fitPart').textContent=solo?'Ver edificio completo':'Aislar y acercar';el('detail').show();
 };
-document.addEventListener('keydown',e=>{if(e.key==='Escape' && el('detail').open && !document.querySelector('dialog:modal'))el('detail').close()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dialog:modal'))return;if(el('detail').open)el('detail').close();else if(measuring)endMeasure()});
 el('fitPart').onclick=()=>{const item=elements.selected;el('detail').close();if(solo){selectView(-1);return}selectView(-1);markElement(item.id,true);scene.frame(item.node)};
 el('annotate').onclick=()=>el('notes').click();
-el('depth').oninput=()=>scene.cut(+el('depth').value);
+el('depth').oninput=applyCut;
 el('dismissReview').onclick=()=>{el('received').hidden=true};
 function presentLink(n){
-  const state={version:1,model:active.fingerprint,station:n.station||'',text:n.text,camera:n.camera,photo:!!n.photo,element:n.element||null,cut:n.cut??null,floor:n.floor||'',solo:!!n.solo,hiddenSystems:n.hiddenSystems||[]};
+  const state={version:1,model:active.fingerprint,station:n.station||'',text:n.text,camera:n.camera,photo:!!n.photo,element:n.element||null,cut:n.cut??null,cutAxis:n.cutAxis||'z',cutFlip:!!n.cutFlip,theme:n.theme||'',floor:n.floor||'',solo:!!n.solo,hiddenSystems:n.hiddenSystems||[]};
   const url=new URL(location.href);url.hash=location.hash.slice(1).split('~')[0]+'~'+encodeReview(state);
   el('reviewUrl').value=url.href;el('copyStatus').textContent='Quien reciba el enlace podrá abrir el proyecto en este encuadre.';el('share').showModal();el('reviewUrl').select();
 }
-el('shareView').onclick=()=>presentLink({text:'',station:active.manifest.views[currentView]?.name||'',camera:scene.snapshot(),photo:showing,element:elements.selected?.id,cut:scene.cutValue,floor:floorCode,solo,hiddenSystems:[...layers.hidden]});
+el('shareView').onclick=()=>presentLink({text:'',station:active.manifest.views[currentView]?.name||'',camera:scene.snapshot(),photo:showing,element:elements.selected?.id,cut:scene.cutValue,cutAxis:scene.cutAxis,cutFlip:scene.cutFlip,theme:el('theme').value,floor:floorCode,solo,hiddenSystems:[...layers.hidden]});
 el('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(el('reviewUrl').value);el('copyStatus').textContent='Enlace copiado.'}catch{el('reviewUrl').focus();el('reviewUrl').select();el('copyStatus').textContent='Copia el enlace seleccionado.'}};
 async function restore(n){
   const i=n.cut!=null?-2:active.manifest.views.findIndex(v=>v.name===n.station);selectView(i);
   if(n.floor)selectFloor(n.floor);
-  else if(n.cut!=null){el('depth').value=n.cut;scene.cut(n.cut)}
-  layers.restore(n.hiddenSystems);markElement(n.element,!!n.solo);scene.pose(n.camera);el('motion').hidden=scene.mode!=='eye';if(n.photo&&i>=0)await showPhoto();
+  else if(n.cut!=null){el('depth').value=n.cut;el('cutAxis').value=['x','y','z'].includes(n.cutAxis)?n.cutAxis:'z';el('cutFlip').checked=n.cutFlip===true;applyCut()}
+  paint(typeof n.theme==='string'?n.theme:'');layers.restore(n.hiddenSystems);markElement(n.element,!!n.solo);scene.pose(n.camera);el('motion').hidden=scene.mode!=='eye';if(n.photo&&i>=0)await showPhoto();
 }
 
 function selectView(i){
-  floorCode='';guide.setMode(i===-2);clearPhoto();status('');el('received').hidden=true;markElement(null);el('cutBar').hidden=i!==-2;scene.cut(i===-2?Number(el('depth').value):null);currentView=i;el('station').value=String(i);
+  floorCode='';guide.setMode(i===-2);clearPhoto();status('');el('received').hidden=true;markElement(null);el('cutBar').hidden=i!==-2;scene.cut(i===-2?Number(el('depth').value):null,el('cutAxis').value,el('cutFlip').checked);currentView=i;el('station').value=String(i);
   const view=active.manifest.views[i];if(view)scene.pose(view);else if(i===-1 && active.manifest.tour?.openingView && active.manifest.views.some(v=>v.name===active.manifest.tour.openingView))scene.pose(active.manifest.views.find(v=>v.name===active.manifest.tour.openingView));else scene.home();
   const total=active.manifest.views.length;el('route').hidden=!total||i===-2;el('tourStart').hidden=i>=0;
   for(const id of ['prevStation','routeStep','nextStation'])el(id).hidden=i<0;
   el('routeStep').textContent=(i+1)+' / '+total;el('prevStation').disabled=i<=0;el('nextStation').disabled=i>=total-1;
-  el('viewStatus').textContent=view?'Estación '+(i+1)+' de '+total+' · '+view.name:(i===-2?'Sección vertical':'Modelo BIM · Vista general');el('photo').hidden=!view?.photo;el('motion').hidden=scene.mode!=='eye';
+  el('viewStatus').textContent=view?'Estación '+(i+1)+' de '+total+' · '+view.name:(i===-2?(el('cutAxis').value==='y'?'Sección horizontal':'Sección vertical'):'Modelo BIM · Vista general');el('photo').hidden=!view?.photo;el('motion').hidden=scene.mode!=='eye';
 }
 async function openProject(source,newRecord=null){
   const id=++build;status('Abriendo el modelo…');
@@ -155,9 +201,9 @@ async function openProject(source,newRecord=null){
     if(id!==build){scene.dispose(model);return}
     if(newRecord)await storeProject(newRecord);
     if(id!==build){scene.dispose(model);return}
-    elements?.clear();el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);layers.populate(elements.items.values());panel(!matchMedia('(max-width:760px)').matches);el('cameraTools').hidden=false;el('grid').setAttribute('aria-pressed','false');el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;el('station').replaceChildren(new Option('Vista general','-1'));
+    elements?.dispose();measuring=false;measured=[];el('measureBar').hidden=true;el('measure').setAttribute('aria-pressed','false');el('theme').value='';el('legend').hidden=true;el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);layers.populate(elements.items.values());el('backing').hidden=![...elements.items.values()].some(i=>Object.values(i.record.fields||{}).some(f=>f?.condition));panel(!matchMedia('(max-width:760px)').matches);el('cameraTools').hidden=false;el('grid').setAttribute('aria-pressed','false');el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;el('station').replaceChildren(new Option('Vista general','-1'));
     source.manifest.views.forEach((v,i)=>el('station').add(new Option(v.name,String(i))));
-    el('toolbar').hidden=false;el('notes').disabled=false;el('station').disabled=false;el('station').add(new Option('Sección vertical','-2'));
+    el('toolbar').hidden=false;el('notes').disabled=false;el('station').disabled=false;el('station').add(new Option('Sección','-2'));
     guide.install(source,true);el('shareView').hidden=source!==shared;selectView(-1);el('catalog').close();document.body.dataset.ready='true';
   }catch(e){if(model&&model!==scene?.root)scene.dispose(model);if(id===build){status(active?'':errorText(e));throw e}}
 }
@@ -198,7 +244,7 @@ async function listNotes(){
 }
 el('notes').onclick=async()=>{el('noteStatus').textContent='';el('noteSubject').textContent=elements.selected?'Pieza: '+el('properties').textContent:'Vista: '+el('station').selectedOptions[0].text;el('notebook').showModal();try{await listNotes()}catch(e){el('noteStatus').textContent=errorText(e)}};
 el('saveNote').onclick=async()=>{const text=el('note').value.trim();if(!text){el('note').focus();return}el('saveNote').disabled=true;
-  try{await saveNote({id:crypto.randomUUID(),project:active.id,time:new Date().toISOString(),text,view:currentView,station:el('station').selectedOptions[0].text,camera:scene.snapshot(),element:elements.selected?.id||null,solo,hiddenSystems:[...layers.hidden],floor:floorCode,cut:scene.cutValue,photo:showing});
+  try{await saveNote({id:crypto.randomUUID(),project:active.id,time:new Date().toISOString(),text,view:currentView,station:el('station').selectedOptions[0].text,camera:scene.snapshot(),element:elements.selected?.id||null,solo,hiddenSystems:[...layers.hidden],floor:floorCode,cut:scene.cutValue,cutAxis:scene.cutAxis,cutFlip:scene.cutFlip,theme:el('theme').value,photo:showing});
     el('note').value='';await listNotes();el('noteStatus').textContent='Observación guardada en este navegador.'}
   catch(e){el('noteStatus').textContent=errorText(e)}finally{el('saveNote').disabled=false}};
 el('export').onclick=async()=>{const records=await notesFor(active.id);const data={version:1,project:active.manifest.name,modelSha256:active.fingerprint,observations:records};

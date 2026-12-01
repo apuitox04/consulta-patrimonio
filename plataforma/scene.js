@@ -1,4 +1,4 @@
-import {addMirrors} from './mirror.js';
+import {addMirrors} from './mirror.js?mesa=5';
 const T=window.THREE;
 export class SurveyScene{
   constructor(host){
@@ -44,10 +44,34 @@ export class SurveyScene{
     this.render();
     return this.grid.visible;
   }
-  cut(percent){
-    this.cutValue=percent;
-    this.renderer.clippingPlanes=percent===null?[]:[new T.Plane(new T.Vector3(0,0,-1),this.box.min.z+(this.box.max.z-this.box.min.z)*percent/100)];
+  // The plane keeps the side below `percent` of the model's extent along the axis; `flip` keeps the other side.
+  cut(percent,axis='z',flip=false){
+    this.cutValue=percent;this.cutAxis=axis;this.cutFlip=flip;
+    if(percent===null)this.renderer.clippingPlanes=[];
+    else{
+      const at=this.box.min[axis]+(this.box.max[axis]-this.box.min[axis])*percent/100,normal=new T.Vector3();
+      normal[axis]=flip?1:-1;this.renderer.clippingPlanes=[new T.Plane(normal,flip?-at:at)];
+    }
     this.render();
+  }
+  // Marks one or two picked points and the segment between them; drawn over the model.
+  measure(points){
+    if(this.ruler){this.scene.remove(this.ruler);this.ruler.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});this.ruler=null}
+    if(points?.length){
+      const geometry=new T.BufferGeometry().setFromPoints(points),style={color:0xffd166,depthTest:false,transparent:true};
+      this.ruler=new T.Group();this.ruler.renderOrder=3;
+      this.ruler.add(new T.Points(geometry,new T.PointsMaterial({...style,size:9,sizeAttenuation:false})));
+      if(points.length>1)this.ruler.add(new T.Line(geometry,new T.LineBasicMaterial(style)));
+      this.scene.add(this.ruler);
+    }
+    this.render();
+  }
+  // PNG of the current view on an opaque background, for reports.
+  capture(background='#ffffff'){
+    this.render();
+    const source=this.renderer.domElement,canvas=document.createElement('canvas');canvas.width=source.width;canvas.height=source.height;
+    const paper=canvas.getContext('2d');paper.fillStyle=background;paper.fillRect(0,0,canvas.width,canvas.height);paper.drawImage(source,0,0);
+    return new Promise((done,fail)=>canvas.toBlob(blob=>blob?done(blob):fail(Error('No se pudo generar la imagen.')),'image/png'));
   }
   floor(object){
     const bounds=new T.Box3().setFromObject(object);
@@ -82,7 +106,7 @@ export class SurveyScene{
   dispose(root){
     if(!root)return;const resources=new Set();root.traverse(o=>{o.getRenderTarget?.().dispose();if(o.geometry)resources.add(o.geometry);for(const m of [].concat(o.material||[])){resources.add(m);for(const v of Object.values(m))if(v?.isTexture)resources.add(v)}});for(const r of resources)r.dispose();
   }
-  install(root){if(this.grid){this.scene.remove(this.grid);this.dispose(this.grid);this.grid=null}if(this.root){this.scene.remove(this.root);this.dispose(this.root)}this.root=root;addMirrors(root,this.camera);this.scene.add(root);this.box=new T.Box3().setFromObject(root);this.scale=this.box.getSize(new T.Vector3()).length()||1;this.home()}
+  install(root){this.measure(null);if(this.grid){this.scene.remove(this.grid);this.dispose(this.grid);this.grid=null}if(this.root){this.scene.remove(this.root);this.dispose(this.root)}this.root=root;addMirrors(root,this.camera);this.scene.add(root);this.box=new T.Box3().setFromObject(root);this.scale=this.box.getSize(new T.Vector3()).length()||1;this.home()}
   home(){this.frame(this.root)}
   pose(v){this.mode=v.mode==='eye'?'eye':'orbit';this.start=null;this.controls.enabled=this.mode==='orbit';this.camera.fov=v.fov||55;
     const eye=new T.Vector3().fromArray(v.eye),target=new T.Vector3().fromArray(v.target);

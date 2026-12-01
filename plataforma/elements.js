@@ -2,12 +2,12 @@ const T=window.THREE;
 const clean=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 export class Elements{
   constructor(root,scene){
-    this.scene=scene;this.items=new Map();this.owners=new WeakMap();this.initialLayers=new WeakMap();this.meshes=[];this.saved=[];this.selected=null;
+    this.scene=scene;this.items=new Map();this.owners=new WeakMap();this.initialLayers=new WeakMap();this.meshes=[];this.saved=[];this.selected=null;this.materials=new WeakMap();this.swatches=new Map();
     const walk=(o,owner,path)=>{
       const d=o.userData||{},r=d.registro_patrimonial;
       if(r||d.guid||(!owner&&o.isMesh)){
         const preferred=String(d.guid||path),id=this.items.has(preferred)?path:preferred,title=r?.name||o.name||'Pieza';
-        const item={id,title,code:r?.code||'',level:r?.level||'',type:d.clase||'',record:r||{},node:o};
+        const item={id,title,code:r?.code||'',level:r?.level||'',type:d.clase||'',record:r||{},node:o,order:this.items.size};
         item.search=clean([title,item.code,item.level,item.type,id].join(' '));this.items.set(id,item);owner=item;
       }
       if(o.isMesh){this.meshes.push(o);this.initialLayers.set(o,o.layers.mask);if(owner)this.owners.set(o,owner)}
@@ -33,11 +33,38 @@ export class Elements{
     }
     this.selected=item;
   }
-  hit(e){
+  // Flat colour per documented condition of one attribute; an empty attribute restores the model's materials.
+  paint(attribute,palette){
+    for(const mesh of this.meshes){
+      const original=this.materials.get(mesh)||mesh.material;
+      if(!attribute){mesh.material=original;continue}
+      this.materials.set(mesh,original);
+      const owner=this.owners.get(mesh),color=palette[owner?.record.fields?.[attribute]?.condition]||palette[''],clear=!Array.isArray(original)&&original.transparent;
+      const side=Array.isArray(original)?T.FrontSide:original.side;
+      // Neighbouring pieces of one condition take slightly different depths of the same hue so they stay distinguishable.
+      const depth=[1,.8,.92,.74,.86][(owner?.order||0)%5],key=color+clear+side+depth;
+      let swatch=this.swatches.get(key);
+      if(!swatch){
+        // Mostly self-lit so the rendered colour stays close to the legend swatch, with enough shading to read the form.
+        const tone=new T.Color(color).convertSRGBToLinear();
+        swatch=new T.MeshLambertMaterial({color:tone.clone().multiplyScalar(.65*depth),emissive:tone.multiplyScalar(.3*depth),toneMapped:false,side,transparent:clear,opacity:clear?.4:1});
+        this.swatches.set(key,swatch);
+      }
+      mesh.material=swatch;
+    }
+  }
+  tally(attribute){
+    const counts=new Map();
+    for(const item of this.items.values()){const code=item.record.fields?.[attribute]?.condition||'';counts.set(code,(counts.get(code)||0)+1)}
+    return [...counts].sort((a,b)=>b[1]-a[1]);
+  }
+  dispose(){this.paint('');this.clear();for(const swatch of this.swatches.values())swatch.dispose();this.swatches.clear()}
+  hit(e){return this.pick(e)?.item}
+  pick(e){
     const {camera,renderer}=this.scene,rect=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera);
     function inScene(o){for(let n=o;n;n=n.parent)if(!n.visible)return false;return true}
     const hit=ray.intersectObjects(this.meshes,false).find(h=>inScene(h.object)&&renderer.clippingPlanes.every(p=>p.distanceToPoint(h.point)>=0));
-    return hit&&this.owners.get(hit.object);
+    return hit&&{item:this.owners.get(hit.object),point:hit.point.clone()};
   }
 }

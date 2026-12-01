@@ -4,7 +4,7 @@ Plataforma estática para revisar modelos de distintos trabajos con sus fotograf
 
 ## Consultar la entrega
 
-El enlace completo abre el proyecto en su vista general. **Sección** abre la sección desplazable. Cuando el proyecto contiene plantas documentadas, el selector corta el modelo 1,20 m por encima de la cara superior del pavimento de referencia y lo encuadra en planta. Se trata de una altura de consulta. Se recupera la vista general al desactivar **Sección**.
+El enlace completo abre el proyecto en su vista general. **Sección** abre la sección desplazable. El plano de corte puede ser uno de los dos verticales o el horizontal, se desplaza con **Profundidad** y **Invertir** conserva el lado contrario. Cuando el proyecto contiene plantas documentadas, el selector corta el modelo 1,20 m por encima de la cara superior del pavimento de referencia y lo encuadra en planta. Se trata de una altura de consulta. Se recupera la vista general al desactivar **Sección**.
 
 **Iniciar visita** abre la primera estación del proyecto y las flechas de la barra recorren las demás en el orden en que figuran en `views`. El contador y el pie de la ventana indican la estación actual y el total. Con la escena activa, las teclas ← y → cambian de estación. En cada estación, **Ver fotografía** abre la fotografía de campo asociada junto al modelo.
 
@@ -23,6 +23,14 @@ La portada, las plantas y los vínculos documentales se declaran en `proyecto.js
   }
 }
 ```
+
+## Herramientas
+
+**Medir distancia** marca dos puntos sobre el modelo y da la distancia, su componente horizontal y el desnivel. Las unidades son las de la escena glTF, en metros. La lectura es una distancia sobre la geometría del modelo. Junto a cada extremo se indica la pieza señalada y la condición documental de su posición, que es el respaldo que tiene esa lectura. La medición no se guarda en las observaciones ni en los enlaces. Se termina con × o con Escape.
+
+**Respaldo documental**, en el explorador, colorea el modelo según la condición que el registro declara para la presencia visible, la posición, la forma o el espesor. La leyenda da el número de piezas en cada condición. **Compartir vista** y las observaciones conservan el atributo elegido.
+
+**Guardar imagen de la vista** descarga un PNG del encuadre actual sobre fondo blanco.
 
 ## Abrir un trabajo
 
@@ -58,7 +66,7 @@ Elige la vista y ajusta la cámara. **Observaciones → Guardar con este encuadr
 
 ### Revisar una pieza y devolver el hallazgo al autor
 
-Pulsa una pieza en la escena para ver su nombre; un clic fuera del modelo quita la selección. Pulsa ese nombre para consultar las propiedades que figuran en el modelo, incluido el GUID IFC cuando exista. Cuando la pieza trae un `registro_patrimonial`, la ficha muestra la presencia visible, la posición, la forma y el espesor con la condición documental que el registro declara para cada atributo, su desglose por zonas y los registros de origen. Las condiciones se leen del modelo; el visor no las calcula ni las interpreta como clases de precisión. **Buscar pieza** permite localizar un elemento interior por nombre, nivel o identificador y verlo aislado. **Sección vertical**, en el selector de vistas, abre un corte desplazable.
+Pulsa una pieza en la escena para ver su nombre; un clic fuera del modelo quita la selección. Pulsa ese nombre para consultar las propiedades que figuran en el modelo, incluido el GUID IFC cuando exista. Cuando la pieza trae un `registro_patrimonial`, la ficha muestra la presencia visible, la posición, la forma y el espesor con la condición documental que el registro declara para cada atributo, su desglose por zonas y los registros de origen. Las condiciones se leen del modelo; el visor no las calcula ni las interpreta como clases de precisión. **Buscar pieza** permite localizar un elemento interior por nombre, nivel o identificador y verlo aislado. **Sección**, en el selector de vistas, abre un corte desplazable.
 
 Con la pieza seleccionada, **Anotar** guarda el comentario, la pieza y el encuadre. Para los proyectos abiertos por enlace, **Observaciones → Compartir** genera una dirección que recupera el comentario, la selección, el plano de corte y la fotografía activa en otro navegador. El enlace contiene una copia de esa observación y la clave del proyecto en el fragmento. Entrégalo sólo a quienes deban acceder al modelo. Los cambios posteriores requieren compartir un enlace nuevo. Los proyectos importados localmente conservan el intercambio mediante JSON.
 
