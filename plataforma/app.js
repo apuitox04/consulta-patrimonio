@@ -1,11 +1,11 @@
-import {SystemLayers,systemOf} from './systems.js?mesa=9';
-import {projectGuide} from './guide.js?mesa=9';
-import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=9';
-import {webModel} from './material.js?mesa=9';
-import {SurveyScene} from './scene.js?mesa=9';
-import {comparison} from './compare.js?mesa=9';
-import {Elements} from './elements.js?mesa=9';
-import {encodeReview,decodeReview} from './review.js?mesa=9';
+import {SystemLayers,systemOf} from './systems.js?mesa=10';
+import {projectGuide} from './guide.js?mesa=10';
+import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=10';
+import {webModel} from './material.js?mesa=10';
+import {SurveyScene} from './scene.js?mesa=10';
+import {comparison} from './compare.js?mesa=10';
+import {Elements} from './elements.js?mesa=10';
+import {encodeReview,decodeReview} from './review.js?mesa=10';
 const el=id=>document.getElementById(id);
 const compareFrames=comparison(document.querySelector('main'),el('modelSlot'),el('photoSlot'),el('canvas'),el('image'));
 let scene,active,shared,currentView=-1,build=0,picture=0,photoURL=null,showing=false;
@@ -210,7 +210,7 @@ function markElement(id,isolate=false){
   }
   if(el('detail').open)el('detail').close();
   updateVisibility();
-  const item=elements.selected;el('picked').hidden=!item;
+  const item=elements.selected;el('picked').hidden=!item;el('isolate').textContent=solo?'Ver todo':'Aislar';
   if(item)el('properties').textContent=[item.title,item.code].filter(Boolean).join(' · ');
   scene.render();
 }
@@ -219,6 +219,18 @@ function bindSelection(){
   canvas.addEventListener('pointerdown',e=>{if(!e.isPrimary){moved=true;return}start=[e.clientX,e.clientY];moved=false});
   canvas.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)moved=true});
   canvas.addEventListener('pointercancel',()=>{start=null});
+  // Con ratón, el nombre de la pieza bajo el cursor; con doble pulsación, el punto pasa a ser el centro del giro.
+  let hovering=false;const tip=el('hoverTip'),hide=()=>{tip.hidden=true;canvas.style.cursor=''};
+  canvas.addEventListener('pointermove',e=>{
+    if(e.pointerType!=='mouse'||e.buttons||hovering)return;hovering=true;
+    requestAnimationFrame(()=>{hovering=false;
+      const hit=elements?.pick(e);if(!hit){hide();return}
+      canvas.style.cursor=measuring||pinning?'crosshair':'pointer';tip.textContent=[hit.item?.title,hit.item?.code].filter(Boolean).join(' · ')||'Modelo';
+      const frame=el('model').getBoundingClientRect();tip.style.transform='translate('+Math.round(e.clientX-frame.left+14)+'px,'+Math.round(e.clientY-frame.top+16)+'px)';tip.hidden=false;
+    });
+  });
+  canvas.addEventListener('pointerleave',hide);canvas.addEventListener('pointerdown',()=>{hide();dismissHint()});
+  canvas.addEventListener('dblclick',e=>{if(measuring||pinning)return;const hit=elements?.pick(e);if(hit)scene.focus(hit.point)});
   canvas.addEventListener('pointerup',e=>{if(!e.isPrimary||!start||moved)return;start=null;
     if(pinning){const hit=elements?.pick(e,true);if(hit){pendingAnchor=hit;setPinning(false);openNotes()}return}
     if(measuring){const hit=elements?.pick(e,true);if(hit){if(measured.length>=measureLimit[measureMode])measured=[];measured.push(hit);showMeasure()}return}
@@ -253,6 +265,17 @@ el('properties').onclick=()=>{const item=elements.selected;if(!item)return;
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dialog:modal'))return;if(document.body.classList.contains('clean'))clean(false);else if(!el('viewMenu').hidden||!el('lightMenu').hidden)closeMenus();else if(el('detail').open)el('detail').close();else if(pinning)setPinning(false);else if(measuring)endMeasure()});
 el('fitPart').onclick=()=>{const item=elements.selected;el('detail').close();if(solo){selectView(-1);return}selectView(-1);markElement(item.id,true);scene.frame(item.node)};
 el('annotate').onclick=()=>openNotes();
+el('isolate').onclick=()=>{const item=elements.selected;if(!item)return;if(el('detail').open)el('detail').close();if(solo){selectView(-1);return}selectView(-1);markElement(item.id,true);scene.frame(item.node)};
+// Pista de uso la primera vez que se abre un modelo en este navegador.
+function dismissHint(){if(el('hint').hidden)return;el('hint').hidden=true;try{localStorage.setItem('consulta-pista','1')}catch{/* sin almacenamiento, la pista vuelve a mostrarse */}}
+el('hintClose').onclick=dismissHint;
+// Devuelve la escena a su estado inicial: vista general, materiales del modelo, todo visible y luz por defecto.
+el('resetAll').onclick=()=>{
+  if(measuring)endMeasure();setPinning(false);tour(false);scene.spin(false);hiddenItems=new Set();layers.restore([]);
+  el('ghost').setAttribute('aria-pressed','false');elements.ghost(false);el('lightTurn').value=129;el('lightPower').value=2;scene.light(129,2);
+  if(el('grid').getAttribute('aria-pressed')==='true')el('grid').click();
+  selectView(-1);paint('');
+};
 el('hidePart').onclick=()=>{const item=elements.selected;if(!item)return;if(solo)selectView(-1);hiddenItems.add(item);markElement(null)};
 el('showAll').onclick=()=>{hiddenItems=new Set();updateVisibility()};
 // Anotaciones ancladas: observaciones con un punto del modelo, señaladas con un marcador numerado.
@@ -318,7 +341,7 @@ async function openProject(source,newRecord=null){
     if(id!==build){scene.dispose(model);return}
     elements?.dispose();measuring=false;measured=[];el('measureBar').hidden=true;el('measure').setAttribute('aria-pressed','false');el('ghost').setAttribute('aria-pressed','false');el('theme').value='';el('legend').hidden=true;el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);layers.populate(elements.items.values());hiddenItems=new Set();themeGet=null;themeHidden=new Set();el('backing').hidden=!elements.items.size;el('themeBacking').disabled=![...elements.items.values()].some(i=>Object.values(i.record.fields||{}).some(f=>f?.condition));el('lightTurn').value=129;el('lightPower').value=2;scene.light(129,2);panel(!matchMedia('(max-width:760px)').matches);el('cameraTools').hidden=false;el('grid').setAttribute('aria-pressed','false');el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;applyBrand(source);el('station').replaceChildren(new Option('Vista general','-1'));
     source.manifest.views.forEach((v,i)=>el('station').add(new Option(v.name,String(i))));
-    el('toolbar').hidden=false;el('notes').disabled=false;el('inventory').disabled=false;tour(false);el('station').disabled=false;el('station').add(new Option('Sección','-2'));
+    el('toolbar').hidden=false;el('notes').disabled=false;el('inventory').disabled=false;el('resetAll').disabled=false;{let seen=false;try{seen=!!localStorage.getItem('consulta-pista')}catch{}el('hint').hidden=seen}tour(false);el('station').disabled=false;el('station').add(new Option('Sección','-2'));
     linkedPin=null;setPinning(false);guide.install(source,true);el('shareView').hidden=source!==shared;selectView(-1);refreshPins().catch(()=>{});el('catalog').close();document.body.dataset.ready='true';
   }catch(e){if(model&&model!==scene?.root)scene.dispose(model);if(id===build){status(active?'':errorText(e));throw e}}
 }

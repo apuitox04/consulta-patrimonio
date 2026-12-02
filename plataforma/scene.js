@@ -1,4 +1,4 @@
-import {addMirrors} from './mirror.js?mesa=9';
+import {addMirrors} from './mirror.js?mesa=10';
 const T=window.THREE;
 export class SurveyScene{
   constructor(host){
@@ -116,8 +116,30 @@ export class SurveyScene{
   dispose(root){
     if(!root)return;const resources=new Set();root.traverse(o=>{o.getRenderTarget?.().dispose();if(o.geometry)resources.add(o.geometry);for(const m of [].concat(o.material||[])){resources.add(m);for(const v of Object.values(m))if(v?.isTexture)resources.add(v)}});for(const r of resources)r.dispose();
   }
-  install(root){this.measure(null);if(this.grid){this.scene.remove(this.grid);this.dispose(this.grid);this.grid=null}if(this.root){this.scene.remove(this.root);this.dispose(this.root)}this.root=root;addMirrors(root,this.persp);this.scene.add(root);this.box=new T.Box3().setFromObject(root);this.bearing=this.facing(root);this.scale=this.box.getSize(new T.Vector3()).length()||1;this.home()}
+  install(root){this.measure(null);if(this.grid){this.scene.remove(this.grid);this.dispose(this.grid);this.grid=null}if(this.root){this.scene.remove(this.root);this.dispose(this.root)}this.root=root;addMirrors(root,this.persp);this.scene.add(root);this.box=new T.Box3().setFromObject(root);this.settle(root);this.bearing=this.facing(root);this.scale=this.box.getSize(new T.Vector3()).length()||1;this.home()}
   home(){this.frame(this.root)}
+  // Sharper textures at grazing angles and a soft shade on the ground under the model, so it does not appear to float.
+  settle(root){
+    const sharp=this.renderer.capabilities.getMaxAnisotropy();
+    root.traverse(o=>{for(const m of [].concat(o.material||[]))if(m.map&&m.map.anisotropy!==sharp){m.map.anisotropy=sharp;m.map.needsUpdate=true}});
+    if(this.ground){this.scene.remove(this.ground);this.ground.geometry.dispose();this.ground.material.map.dispose();this.ground.material.dispose();this.ground=null}
+    if(root.isPoints)return;
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const pen=canvas.getContext('2d'),fade=pen.createRadialGradient(128,128,20,128,128,128);
+    fade.addColorStop(0,'rgba(0,0,0,.42)');fade.addColorStop(.55,'rgba(0,0,0,.16)');fade.addColorStop(1,'rgba(0,0,0,0)');pen.fillStyle=fade;pen.fillRect(0,0,256,256);
+    const size=this.box.getSize(new T.Vector3()),center=this.box.getCenter(new T.Vector3()),reach=1.9*Math.hypot(size.x,size.z);
+    this.ground=new T.Mesh(new T.PlaneGeometry(reach,reach),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,toneMapped:false}));
+    this.ground.rotation.x=-Math.PI/2;this.ground.position.set(center.x,this.box.min.y-.03,center.z);this.ground.renderOrder=-1;this.scene.add(this.ground);
+  }
+  // Brings a picked point to the centre of the orbit and moves closer to it.
+  focus(point){
+    if(this.mode!=='orbit')return;
+    const offset=this.camera.position.clone().sub(this.controls.target);
+    if(this.camera===this.ortho){
+      this.controls.target.copy(point);this.ortho.position.copy(point).add(offset);this.ortho.zoom=Math.min(80,this.ortho.zoom*1.8);this.ortho.updateProjectionMatrix();this.controls.update();this.render();return;
+    }
+    const near=Math.max(offset.length()*.5,this.scale*.03);
+    this.glide({eye:point.clone().addScaledVector(offset.normalize(),near).toArray(),target:point.toArray(),mode:'orbit',fov:this.persp.fov},450);
+  }
   // Dominant horizontal direction of the model's vertical faces, taken with four-fold symmetry,
   // so that plans and elevations line up with the walls rather than with the file's axes.
   facing(root){
