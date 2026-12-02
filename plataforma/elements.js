@@ -56,7 +56,7 @@ export class Elements{
         // Mostly self-lit so the rendered colour stays close to the legend swatch, with enough shading to read the form.
         const tone=new T.Color(color).convertSRGBToLinear();
         swatch=new T.MeshLambertMaterial({color:tone.clone().multiplyScalar(.65*depth),emissive:tone.multiplyScalar(.3*depth),toneMapped:false,side,transparent:clear,opacity:clear?.4:1});
-        this.swatches.set(key,swatch);
+        this.scene.fill?.(swatch);this.swatches.set(key,swatch);
       }
       mesh.material=swatch;
     }

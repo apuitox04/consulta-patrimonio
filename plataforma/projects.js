@@ -63,6 +63,24 @@ export async function importFiles(input,folder){
 }
 export const storeProject=record=>query('projects',s=>s.add(record),true);
 export function localSource(record){return {id:record.id,manifest:record.manifest,read:async name=>record.files[name].arrayBuffer()}}
+// Encrypted case files are kept in Cache Storage so that a later visit does not download them again.
+// The project sheet always comes from the network when there is one. For the rest, a stored copy is served
+// at once and checked against the server in the background; a copy that no longer matches is dropped.
+async function stored(path,fresh){
+  let cache=null;try{cache=await caches.open('casos-v1')}catch{/* no storage: plain download */}
+  if(!cache)return fetch(path);
+  const hit=await cache.match(path);
+  if(hit&&!fresh){
+    fetch(path,{method:'HEAD',cache:'no-cache'}).then(head=>{
+      // Servers may mark the same file with a weak or a compression-specific tag; the date decides when both give one.
+      const tag=r=>r.headers.get('last-modified')||(r.headers.get('etag')||'').replace(/^W\//,'').replace(/-gzip/,''),same=!tag(head)||!tag(hit)||tag(head)===tag(hit);
+      if(head.ok&&!same)cache.delete(path);
+    }).catch(()=>{});
+    return hit;
+  }
+  try{const response=await fetch(path);if(response.ok)cache.put(path,response.clone()).catch(()=>{});return response}
+  catch(e){if(hit)return hit;throw e}
+}
 // Total is only trusted when the body arrives unencoded; otherwise only the received size is reported.
 async function download(response,progress){
   if(!progress||!response.body)return new Uint8Array(await response.arrayBuffer());
@@ -83,7 +101,7 @@ export async function linkedSource(token,project){
     const shared=Object.hasOwn(aliases,name);
     if(shared&&!/^[a-z0-9_-]+$/.test(aliases[name]))throw Error('Referencia de archivo no válida.');
     const path=shared?'../datos/'+aliases[name]+'.bin':'./casos/'+project+'/'+name+'.bin';
-    const response=await fetch(path);if(!response.ok)throw Error('Falta un archivo del proyecto.');
+    const response=await stored(path,name==='ficha');if(!response.ok)throw Error('Falta un archivo del proyecto.');
     const bytes=await download(response,progress);
     const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:new TextEncoder().encode(shared?aliases[name]:name)},key,bytes.slice(12));
     return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
