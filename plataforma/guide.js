@@ -1,4 +1,4 @@
-import {SurveyScene} from './scene.js?mesa=1';
+import {SurveyScene} from './scene.js?mesa=9';
 
 const el = id => document.getElementById(id);
 function addButton(parent, title, action) {
@@ -10,7 +10,7 @@ function addButton(parent, title, action) {
 }
 
 export function projectGuide(actions) {
-  let source, previewURL, fieldURL, pdfURL, cloudScene, cloudSource;
+  let source, previewURL, fieldURL, pdfURL, cloudScene, cloudSource, cloudData;
   let photoRequest = 0, pdfRequest = 0, cloudRequest = 0;
   const views = () => source.manifest.views;
   const features = () => source.manifest.tour?.featured || [];
@@ -73,7 +73,7 @@ export function projectGuide(actions) {
   el('surveyBtn').onclick = async () => {
     const request = ++cloudRequest, survey = source.manifest.survey;
     el('survey').showModal();
-    el('cloudStatus').textContent = 'Abriendo captura…';
+    el('cloudStatus').textContent = 'Abriendo captura…'; el('cloudDownload').hidden = true;
     try {
       if (!cloudScene) cloudScene = new SurveyScene(el('cloudHost'));
       cloudScene.resize();
@@ -92,15 +92,30 @@ export function projectGuide(actions) {
         geometry.setAttribute('position',new T.BufferAttribute(positions,3));
         geometry.setAttribute('color',new T.BufferAttribute(new Uint8Array(bytes,6*count),3,true));
         cloudScene.install(new T.Points(geometry,new T.PointsMaterial({vertexColors:true,size:.043,toneMapped:false})));
-        cloudSource = source;
+        cloudSource = source; cloudData = {bytes, count, scale: survey.scale};
       }
       el('cloudStatus').textContent = 'Captura en su propio sistema local. Arrastra para girar y amplía para inspeccionar.';
+      el('cloudDownload').hidden = false;
     } catch { if (request === cloudRequest) el('cloudStatus').textContent = 'No se pudo mostrar la nube en este navegador.'; }
+  };
+  // The published capture as a binary PLY, in its own local frame with Z up.
+  el('cloudDownload').onclick = () => {
+    if (!cloudData || cloudSource !== source) return;
+    const {bytes, count, scale} = cloudData, xyz = new Int16Array(bytes, 0, 3*count), rgb = new Uint8Array(bytes, 6*count);
+    const head = new TextEncoder().encode('ply\nformat binary_little_endian 1.0\ncomment local capture frame, metres, Z up\nelement vertex ' + count + '\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n');
+    const body = new DataView(new ArrayBuffer(15*count));
+    for (let i = 0; i < count; i++) {
+      for (let k = 0; k < 3; k++) { body.setFloat32(15*i + 4*k, xyz[3*i + k]*scale, true); body.setUint8(15*i + 12 + k, rgb[3*i + k]); }
+    }
+    const url = URL.createObjectURL(new Blob([head, body], {type:'application/octet-stream'})), a = document.createElement('a');
+    a.href = url; a.download = 'nube_de_puntos.ply'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
   function evidence(item) {
     const panel = el('partEvidence'); panel.replaceChildren();
     const linked = features().find(f => f.code === item.code);
-    const filenames = item.record.fuentes || [];
+    // Photographs are linked by the file names the record cites, in its sources or in its statements.
+    const cited = Object.values(item.record.fields || {}).flatMap(f => String(f?.statement || '').match(/[\w-]+\.(?:jpe?g|png)/gi) || []);
+    const filenames = [...(item.record.fuentes || []), ...cited];
     for (const v of views().filter(v => v.photo && (v.name === linked?.view || filenames.some(f => f && v.caption?.includes(f))))) {
       addButton(panel, 'Ver fotografía · ' + v.name, () => showPhoto(v));
     }

@@ -52,9 +52,11 @@ class CasoCompartido(unittest.TestCase):
             model = struct.pack("<IIIII", 0x46546C67, 2, 20 + len(model_json), len(model_json), 0x4E4F534A)
             (source / "obra.glb").write_bytes(model + model_json)
             (source / "plano.pdf").write_bytes(b"%PDF-test")
+            (source / "logo.png").write_bytes(b"logo")
             manifest = dict(version=1, name="Obra", model="obra.glb", views=[],
                             documents=[dict(title="Sección", file="plano.pdf")],
-                            tour=dict(featured=[dict(title="Escalera", code="E1", document="plano.pdf")]))
+                            tour=dict(featured=[dict(title="Escalera", code="E1", document="plano.pdf")]),
+                            brand=dict(name="Estudio", logo="logo.png"))
             (source / "proyecto.json").write_text(json.dumps(manifest))
             url = casos.prepare(source, root / "casos", "obra", "https://example.org/visor")
             aes = AESGCM(base64.urlsafe_b64decode(url.split("#")[1] + "=="))
@@ -65,5 +67,7 @@ class CasoCompartido(unittest.TestCase):
             doc = published["documents"][0]["file"]
             self.assertEqual(published["tour"]["featured"][0]["document"], doc)
             self.assertEqual(read(doc), b"%PDF-test")
+            self.assertEqual(published["brand"], dict(name="Estudio", logo="marca"))
+            self.assertEqual(read("marca"), b"logo")
 
 

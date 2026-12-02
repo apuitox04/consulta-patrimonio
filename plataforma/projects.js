@@ -21,7 +21,7 @@ export async function importNotes(project,payload,fingerprint,manifest){
     if(typeof id!=='string'||id.length>200||typeof row.text!=='string'||!row.text.trim()||row.text.length>3000||typeof row.time!=='string'||!Number.isFinite(Date.parse(row.time))||!cam||!vec(cam.eye)||!vec(cam.target)||cam.eye.every((v,i)=>v===cam.target[i])||!Number.isFinite(cam.fov)||cam.fov<10||cam.fov>135||!['eye','orbit'].includes(cam.mode))throw Error('El cuaderno contiene una observación no válida.');
     if(seen.has(id))continue;seen.add(id);
     const view=manifest.views.findIndex(v=>v.name===row.station);
-    fresh.push({id:project+':'+id,origin:id,project,text:row.text,time:row.time,view,station:row.station,camera:cam,solo:row.solo===true,hiddenSystems:Array.isArray(row.hiddenSystems)?row.hiddenSystems.filter(n=>typeof n==="string"):[],floor:manifest.tour?.levels?.some(l=>l.code===row.floor)?row.floor:"",element:typeof row.element==="string"?row.element:null,cut:Number.isFinite(row.cut)&&row.cut>=0&&row.cut<=100?row.cut:null,photo:view>=0&&!!row.photo});
+    fresh.push({id:project+':'+id,origin:id,project,text:row.text,time:row.time,view,station:row.station,camera:cam,solo:row.solo===true,hiddenSystems:Array.isArray(row.hiddenSystems)?row.hiddenSystems.filter(n=>typeof n==="string"):[],floor:manifest.tour?.levels?.some(l=>l.code===row.floor)?row.floor:"",element:typeof row.element==="string"?row.element:null,cut:Number.isFinite(row.cut)&&row.cut>=0&&row.cut<=100?row.cut:null,cutAxis:['x','y','z'].includes(row.cutAxis)?row.cutAxis:'z',cutFlip:row.cutFlip===true,anchor:vec(row.anchor)?row.anchor:null,theme:typeof row.theme==='string'&&/^[a-z_]{1,40}$/.test(row.theme)?row.theme:'',photo:view>=0&&!!row.photo});
   }
   if(fresh.length){const tx=(await db).transaction('notes','readwrite');
     await new Promise((resolve,reject)=>{for(const n of fresh)tx.objectStore('notes').put(n);tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error)})}
@@ -35,9 +35,13 @@ export function check(manifest){
   for(const v of manifest.views){
     if(typeof v.name!=='string'||!v.name.trim()||!vec(v.eye)||!vec(v.target)||v.eye.every((x,i)=>x===v.target[i]))throw Error('Una vista tiene nombre o coordenadas incorrectos.');
     if(v.fov!==undefined&&!(Number.isFinite(v.fov)&&v.fov>=10&&v.fov<=135))throw Error('Campo visual fuera del intervalo 10–135 grados.');
+    if(v.note!==undefined&&typeof v.note!=='string')throw Error('La nota de una vista debe ser un texto.');
     if(v.photo!==undefined&&(typeof v.photo!=='string'||typeof v.caption!=='string'))throw Error('Cada fotografía requiere una ruta y un pie.');
   }
   if(manifest.documents!==undefined && (!Array.isArray(manifest.documents)||manifest.documents.some(d=>!d || typeof d.title!=='string'|| typeof d.file!=='string')))throw Error('Revisa los documentos del proyecto.');
+  const brand=manifest.brand;
+  if(brand!==undefined&&(!brand||typeof brand!=='object'||[brand.name,brand.logo].some(x=>x!==undefined&&typeof x!=='string')))throw Error('Revisa la marca del proyecto.');
+  if(manifest.summary!==undefined&&typeof manifest.summary!=='string')throw Error('El resumen del proyecto debe ser un texto.');
   const tour=manifest.tour;
   if(tour && [tour.levels,tour.featured].some(rows=>rows!==undefined && (!Array.isArray(rows)||rows.some(r=>!r||typeof r.code!=='string'||typeof r.title!=='string'))))throw Error('Revisa las plantas y los elementos del recorrido.');
   return manifest;
@@ -50,6 +54,7 @@ export async function importFiles(input,folder){
   else {const file=input[0];manifest={version:1,name:file.name.replace(/\.glb$/i,''),model:file.name,views:[]}}
   const needed=[manifest.model,...manifest.views.map(v=>v.photo).filter(Boolean),...(manifest.documents||[]).map(d=>d.file)];
   if(manifest.survey)needed.push(manifest.survey.file);
+  if(manifest.brand?.logo)needed.push(manifest.brand.logo);
   for(const p of needed)if(!files.has(p))throw Error('Falta el archivo '+p);
   const model=files.get(manifest.model);const header=new DataView(await model.slice(0,12).arrayBuffer());
   if(header.byteLength<12||header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||header.getUint32(8,true)!==model.size)throw Error('Se requiere un GLB 2.0 íntegro.');
@@ -58,19 +63,28 @@ export async function importFiles(input,folder){
 }
 export const storeProject=record=>query('projects',s=>s.add(record),true);
 export function localSource(record){return {id:record.id,manifest:record.manifest,read:async name=>record.files[name].arrayBuffer()}}
+// Total is only trusted when the body arrives unencoded; otherwise only the received size is reported.
+async function download(response,progress){
+  if(!progress||!response.body)return new Uint8Array(await response.arrayBuffer());
+  const total=response.headers.get('content-encoding')?0:Number(response.headers.get('content-length'))||0;
+  const reader=response.body.getReader(),parts=[];let size=0;
+  for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);size+=value.length;progress(size,total)}
+  const bytes=new Uint8Array(size);let at=0;for(const part of parts){bytes.set(part,at);at+=part.length}
+  return bytes;
+}
 export async function linkedSource(token,project){
   if(!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(project))throw Error('Código de proyecto no válido.');
   let aliases={};
   if(!/^[A-Za-z0-9_-]{22}$/.test(token))throw Error('El enlace no contiene una clave válida.');
   const raw=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'=='),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
-  async function read(name){
+  async function read(name,progress){
     if(!/^[a-z0-9_-]+$/.test(name))throw Error('Referencia no válida');
     const shared=Object.hasOwn(aliases,name);
     if(shared&&!/^[a-z0-9_-]+$/.test(aliases[name]))throw Error('Referencia de archivo no válida.');
     const path=shared?'../datos/'+aliases[name]+'.bin':'./casos/'+project+'/'+name+'.bin';
     const response=await fetch(path);if(!response.ok)throw Error('Falta un archivo del proyecto.');
-    const bytes=new Uint8Array(await response.arrayBuffer());
+    const bytes=await download(response,progress);
     const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:new TextEncoder().encode(shared?aliases[name]:name)},key,bytes.slice(12));
     return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   }
