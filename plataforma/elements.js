@@ -23,7 +23,7 @@ export class Elements{
     this.saved=[];this.selected=null;
   }
   mark(id){
-    this.clear();const item=this.items.get(id);if(!item)return;
+    this.clear();const item=this.items.get(id);if(!item){if(this.ghosted)this.style();return}
     for(const mesh of this.meshes){
       if(this.owners.get(mesh)!==item)continue;
       const edges=new T.EdgesGeometry(mesh.geometry,32);
@@ -31,15 +31,23 @@ export class Elements{
       const line=new T.LineSegments(edges,material);line.renderOrder=2;mesh.add(line);this.saved.push(line);
 
     }
-    this.selected=item;
+    this.selected=item;if(this.ghosted)this.style();
   }
   // Flat colour per documented condition of one attribute; an empty attribute restores the model's materials.
-  paint(attribute,palette){
+  paint(attribute,palette){this.attribute=attribute;this.palette=palette;this.style()}
+  // See-through display: every piece but the selected one becomes a faint veil.
+  ghost(on){this.ghosted=on;this.style()}
+  style(){
+    const attribute=this.attribute,palette=this.palette;
     for(const mesh of this.meshes){
-      const original=this.materials.get(mesh)||mesh.material;
-      if(!attribute){mesh.material=original;continue}
+      const original=this.materials.get(mesh)||mesh.material,owner=this.owners.get(mesh);
       this.materials.set(mesh,original);
-      const owner=this.owners.get(mesh),color=palette[owner?.record.fields?.[attribute]?.condition]||palette[''],clear=!Array.isArray(original)&&original.transparent;
+      if(this.ghosted&&(!owner||owner!==this.selected)){
+        if(!this.veil)this.veil=new T.MeshBasicMaterial({color:0xa9c4dc,transparent:true,opacity:.11,depthWrite:false,side:T.DoubleSide});
+        mesh.material=this.veil;continue;
+      }
+      if(!attribute){mesh.material=original;continue}
+      const color=palette[owner?.record.fields?.[attribute]?.condition]||palette[''],clear=!Array.isArray(original)&&original.transparent;
       const side=Array.isArray(original)?T.FrontSide:original.side;
       // Neighbouring pieces of one condition take slightly different depths of the same hue so they stay distinguishable.
       const depth=[1,.8,.92,.74,.86][(owner?.order||0)%5],key=color+clear+side+depth;
@@ -58,7 +66,7 @@ export class Elements{
     for(const item of this.items.values()){const code=item.record.fields?.[attribute]?.condition||'';counts.set(code,(counts.get(code)||0)+1)}
     return [...counts].sort((a,b)=>b[1]-a[1]);
   }
-  dispose(){this.paint('');this.clear();for(const swatch of this.swatches.values())swatch.dispose();this.swatches.clear()}
+  dispose(){this.ghosted=false;this.paint('');this.clear();this.veil?.dispose();this.veil=null;for(const swatch of this.swatches.values())swatch.dispose();this.swatches.clear()}
   hit(e){return this.pick(e)?.item}
   pick(e){
     const {camera,renderer}=this.scene,rect=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster();

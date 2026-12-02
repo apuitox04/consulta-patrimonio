@@ -36,9 +36,15 @@ Un enlace compartido abre primero la portada del proyecto: nombre, fotografía d
 
 ## Herramientas
 
-**Medir distancia** marca dos puntos sobre el modelo y da la distancia, su componente horizontal y el desnivel. Las unidades son las de la escena glTF, en metros. La lectura es una distancia sobre la geometría del modelo. Junto a cada extremo se indica la pieza señalada y la condición documental de su posición, que es el respaldo que tiene esa lectura. La medición no se guarda en las observaciones ni en los enlaces. Se termina con × o con Escape.
+La barra lateral de la escena agrupa las herramientas; al pasar el cursor se muestra su nombre y **Ayuda y atajos** reúne los gestos y las teclas.
+
+**Medir** tiene tres modos. *Distancia* marca dos puntos sobre el modelo y da la distancia, su componente horizontal y el desnivel. *Ángulo* marca un extremo, el vértice y el otro extremo. *Área* marca los vértices de un contorno y da su área y su perímetro; si los vértices no son coplanarios, el área es la de su proyección sobre el plano medio. Las unidades son las de la escena glTF, en metros. Toda lectura se toma sobre la geometría del modelo, en el punto pulsado y sin ajuste a vértices ni aristas. Junto a cada extremo se indica la pieza señalada y la condición documental de su posición, que es el respaldo que tiene esa lectura. La medición no se guarda en las observaciones ni en los enlaces. Se termina con × o con Escape.
 
 **Respaldo documental**, en el explorador, colorea el modelo según la condición que el registro declara para la presencia visible, la posición, la forma o el espesor. La leyenda da el número de piezas en cada condición. **Compartir vista** y las observaciones conservan el atributo elegido.
+
+**Proyección** ofrece la planta y cuatro alzados en proyección paralela, además de la perspectiva. Planta y alzados se orientan según la dirección dominante de los paramentos verticales del modelo, calculada a partir de su geometría, y no según los ejes del archivo. Los alzados se numeran por cuartos de vuelta y no llevan nombre de fachada. Combinados con **Sección** dan la planta o la sección dibujada. **Compartir vista** y las observaciones conservan la proyección.
+
+**Ver a través del modelo** deja las piezas como un velo translúcido y mantiene la pieza seleccionada con su material, para situarla en el conjunto. No se guarda en los enlaces.
 
 **Guardar imagen de la vista** descarga un PNG del encuadre actual sobre fondo blanco.
 

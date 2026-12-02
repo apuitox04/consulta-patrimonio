@@ -1,11 +1,11 @@
-import {SystemLayers,systemOf} from './systems.js?mesa=6';
-import {projectGuide} from './guide.js?mesa=6';
-import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=6';
-import {webModel} from './material.js?mesa=6';
-import {SurveyScene} from './scene.js?mesa=6';
-import {comparison} from './compare.js?mesa=6';
-import {Elements} from './elements.js?mesa=6';
-import {encodeReview,decodeReview} from './review.js?mesa=6';
+import {SystemLayers,systemOf} from './systems.js?mesa=7';
+import {projectGuide} from './guide.js?mesa=7';
+import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=7';
+import {webModel} from './material.js?mesa=7';
+import {SurveyScene} from './scene.js?mesa=7';
+import {comparison} from './compare.js?mesa=7';
+import {Elements} from './elements.js?mesa=7';
+import {encodeReview,decodeReview} from './review.js?mesa=7';
 const el=id=>document.getElementById(id);
 const compareFrames=comparison(document.querySelector('main'),el('modelSlot'),el('photoSlot'),el('canvas'),el('image'));
 let scene,active,shared,currentView=-1,build=0,picture=0,photoURL=null,showing=false;
@@ -74,21 +74,36 @@ function paint(attribute){
   scene.render();
 }
 el('theme').onchange=()=>paint(el('theme').value);
-let measuring=false,measured=[];
+let measuring=false,measured=[],measureMode='distance';
 const metres=v=>v.toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2})+' m';
+const measureLimit={distance:2,angle:3,area:Infinity};
 function showMeasure(){
-  el('measureBar').hidden=!measuring;el('measure').setAttribute('aria-pressed',String(measuring));scene.measure(measuring?measured.map(m=>m.point):null);
-  const ends=el('measureEnds');ends.replaceChildren();el('measureParts').textContent='';el('measureClear').disabled=!measured.length;
-  if(measured.length<2)el('measureValue').textContent=measured.length?'Marca el segundo punto':'Marca dos puntos del modelo';
-  else{
-    const [a,b]=measured.map(m=>m.point);el('measureValue').textContent=metres(a.distanceTo(b));
-    el('measureParts').textContent='Horizontal '+metres(Math.hypot(b.x-a.x,b.z-a.z))+' · Desnivel '+metres(Math.abs(b.y-a.y));
+  const points=measured.map(m=>m.point),n=points.length,parts=el('measureParts'),value=el('measureValue');
+  el('measureBar').hidden=!measuring;el('measure').setAttribute('aria-pressed',String(measuring));scene.measure(measuring?points:null,measureMode==='area');
+  for(const b of el('measureModes').children)b.setAttribute('aria-pressed',String(b.dataset.mode===measureMode));
+  const ends=el('measureEnds');ends.replaceChildren();parts.textContent='';el('measureClear').disabled=!n;
+  if(measureMode==='distance'){
+    if(n<2)value.textContent=n?'Marca el segundo punto':'Marca dos puntos del modelo';
+    else{const [a,b]=points;value.textContent=metres(a.distanceTo(b));parts.textContent='Horizontal '+metres(Math.hypot(b.x-a.x,b.z-a.z))+' · Desnivel '+metres(Math.abs(b.y-a.y))}
+  }else if(measureMode==='angle'){
+    if(n<3)value.textContent=['Marca un extremo, el vértice y el otro extremo','Marca el vértice del ángulo','Marca el otro extremo'][n];
+    else{const u=points[0].clone().sub(points[1]),v=points[2].clone().sub(points[1]);
+      value.textContent=(u.angleTo(v)*180/Math.PI).toLocaleString('es',{minimumFractionDigits:1,maximumFractionDigits:1})+'°';parts.textContent='Lados '+metres(u.length())+' y '+metres(v.length())}
+  }else{
+    if(n<3)value.textContent=n?'Marca al menos tres vértices ('+n+')':'Marca los vértices del contorno';
+    else{
+      // Área del contorno proyectado sobre su plano medio (fórmula de Newell) y perímetro del contorno cerrado.
+      const sum=points[0].clone().set(0,0,0);let edge=0;
+      points.forEach((q,k)=>{const next=points[(k+1)%n];sum.add(q.clone().cross(next));edge+=q.distanceTo(next)});
+      value.textContent=(sum.length()/2).toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2})+' m²';parts.textContent='Perímetro '+metres(edge)+' · '+n+' vértices';
+    }
   }
-  for(const m of measured){
+  for(const m of measureMode==='area'?[]:measured){
     const row=document.createElement('span');row.textContent=[m.item?.title,m.item?.code].filter(Boolean).join(' · ')||'Punto del modelo';
     const code=m.item?.record.fields?.position?.condition;if(code)row.append(chip(code));ends.append(row);
   }
 }
+for(const b of el('measureModes').children)b.onclick=()=>{measureMode=b.dataset.mode;measured=[];showMeasure()};
 function endMeasure(){measuring=false;measured=[];showMeasure()}
 el('measure').onclick=()=>{measuring=!measuring;measured=[];showMeasure()};
 el('measureClear').onclick=()=>{measured=[];showMeasure()};el('measureEnd').onclick=endMeasure;
@@ -128,6 +143,28 @@ el('collapsePanel').onclick=()=>panel(false);
 el('reopen').onclick=()=>panel(true);
 el('zoomIn').onclick=()=>scene.zoomBy(0.8);
 el('zoomOut').onclick=()=>scene.zoomBy(1.25);
+// Proyecciones paralelas: planta y cuatro alzados alineados con los paramentos del modelo.
+function tagProjection(){el('projectionTag').hidden=!scene.flat}
+function project(kind){
+  el('viewMenu').hidden=true;el('views').setAttribute('aria-expanded','false');if(currentView>=0)selectView(-1);
+  if(kind==='persp')scene.home();else scene.project(kind==='top'?'top':Number(kind));
+  el('motion').hidden=true;tagProjection();
+}
+el('views').onclick=()=>{
+  const menu=el('viewMenu'),open=menu.hidden;menu.hidden=!open;el('views').setAttribute('aria-expanded',String(open));
+  if(open){menu.style.top=el('cameraTools').offsetTop+el('views').offsetTop-el('cameraTools').scrollTop+'px';menu.firstElementChild.focus()}
+};
+for(const b of el('viewMenu').children)b.onclick=()=>project(b.dataset.view);
+document.addEventListener('pointerdown',e=>{if(!el('viewMenu').hidden&&!e.target.closest('#viewMenu,#views')){el('viewMenu').hidden=true;el('views').setAttribute('aria-expanded','false')}});
+el('ghost').onclick=()=>{const on=el('ghost').getAttribute('aria-pressed')!=='true';el('ghost').setAttribute('aria-pressed',String(on));elements.ghost(on);scene.render()};
+if(!document.documentElement.requestFullscreen)el('fullscreen').hidden=true;
+el('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})};
+el('helpBtn').onclick=()=>el('help').showModal();
+document.addEventListener('keydown',e=>{
+  if(!active||e.ctrlKey||e.metaKey||e.altKey||!el('welcome').hidden||el('cameraTools').hidden||document.querySelector('dialog:modal')||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))return;
+  const key=e.key.toLowerCase(),id={m:'measure',g:'grid',x:'ghost',f:'home',c:'snapshot','?':'helpBtn'}[key];
+  if(id){e.preventDefault();el(id).click()}else if(key==='p'){e.preventDefault();project('top')}
+});
 el('grid').onclick=()=>{
   const visible=scene.toggleGrid();
   el('grid').setAttribute('aria-pressed',String(visible));
@@ -167,7 +204,7 @@ function bindSelection(){
   canvas.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)moved=true});
   canvas.addEventListener('pointercancel',()=>{start=null});
   canvas.addEventListener('pointerup',e=>{if(!e.isPrimary||!start||moved)return;start=null;
-    if(measuring){const hit=elements?.pick(e);if(hit){if(measured.length>1)measured=[];measured.push(hit);showMeasure()}return}
+    if(measuring){const hit=elements?.pick(e);if(hit){if(measured.length>=measureLimit[measureMode])measured=[];measured.push(hit);showMeasure()}return}
     const hit=elements?.hit(e);if(hit){markElement(hit.id,solo);el('properties').click()}else if(elements?.selected&&!solo)markElement(null)
   });
 }
@@ -195,7 +232,7 @@ el('properties').onclick=()=>{const item=elements.selected;if(!item)return;
   field('Registros de origen',(item.record.fuentes||[]).filter(x=>typeof x==='string').join(', '));
   guide.evidence(item);el('fitPart').textContent=solo?'Ver edificio completo':'Aislar y acercar';el('detail').show();
 };
-document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dialog:modal'))return;if(el('detail').open)el('detail').close();else if(measuring)endMeasure()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dialog:modal'))return;if(!el('viewMenu').hidden){el('viewMenu').hidden=true;el('views').setAttribute('aria-expanded','false');el('views').focus()}else if(el('detail').open)el('detail').close();else if(measuring)endMeasure()});
 el('fitPart').onclick=()=>{const item=elements.selected;el('detail').close();if(solo){selectView(-1);return}selectView(-1);markElement(item.id,true);scene.frame(item.node)};
 el('annotate').onclick=()=>el('notes').click();
 el('depth').oninput=applyCut;
@@ -211,11 +248,11 @@ async function restore(n){
   const i=n.cut!=null?-2:active.manifest.views.findIndex(v=>v.name===n.station);selectView(i);
   if(n.floor)selectFloor(n.floor);
   else if(n.cut!=null){el('depth').value=n.cut;el('cutAxis').value=['x','y','z'].includes(n.cutAxis)?n.cutAxis:'z';el('cutFlip').checked=n.cutFlip===true;applyCut()}
-  paint(typeof n.theme==='string'?n.theme:'');layers.restore(n.hiddenSystems);markElement(n.element,!!n.solo);scene.pose(n.camera);el('motion').hidden=scene.mode!=='eye';if(n.photo&&i>=0)await showPhoto();
+  paint(typeof n.theme==='string'?n.theme:'');layers.restore(n.hiddenSystems);markElement(n.element,!!n.solo);scene.pose(n.camera);tagProjection();el('motion').hidden=scene.mode!=='eye';if(n.photo&&i>=0)await showPhoto();
 }
 
 function selectView(i){
-  floorCode='';guide.setMode(i===-2);clearPhoto();status('');el('received').hidden=true;markElement(null);el('cutBar').hidden=i!==-2;scene.cut(i===-2?Number(el('depth').value):null,el('cutAxis').value,el('cutFlip').checked);currentView=i;el('station').value=String(i);
+  floorCode='';el('projectionTag').hidden=true;guide.setMode(i===-2);clearPhoto();status('');el('received').hidden=true;markElement(null);el('cutBar').hidden=i!==-2;scene.cut(i===-2?Number(el('depth').value):null,el('cutAxis').value,el('cutFlip').checked);currentView=i;el('station').value=String(i);
   const view=active.manifest.views[i];if(view)scene.pose(view);else if(i===-1 && active.manifest.tour?.openingView && active.manifest.views.some(v=>v.name===active.manifest.tour.openingView))scene.pose(active.manifest.views.find(v=>v.name===active.manifest.tour.openingView));else scene.home();
   const total=active.manifest.views.length;el('route').hidden=!total||i===-2;el('tourStart').hidden=i>=0;
   for(const id of ['prevStation','routeStep','nextStation'])el(id).hidden=i<0;
@@ -235,7 +272,7 @@ async function openProject(source,newRecord=null){
     if(id!==build){scene.dispose(model);return}
     if(newRecord)await storeProject(newRecord);
     if(id!==build){scene.dispose(model);return}
-    elements?.dispose();measuring=false;measured=[];el('measureBar').hidden=true;el('measure').setAttribute('aria-pressed','false');el('theme').value='';el('legend').hidden=true;el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);layers.populate(elements.items.values());el('backing').hidden=![...elements.items.values()].some(i=>Object.values(i.record.fields||{}).some(f=>f?.condition));panel(!matchMedia('(max-width:760px)').matches);el('cameraTools').hidden=false;el('grid').setAttribute('aria-pressed','false');el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;applyBrand(source);el('station').replaceChildren(new Option('Vista general','-1'));
+    elements?.dispose();measuring=false;measured=[];el('measureBar').hidden=true;el('measure').setAttribute('aria-pressed','false');el('ghost').setAttribute('aria-pressed','false');el('theme').value='';el('legend').hidden=true;el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);layers.populate(elements.items.values());el('backing').hidden=![...elements.items.values()].some(i=>Object.values(i.record.fields||{}).some(f=>f?.condition));panel(!matchMedia('(max-width:760px)').matches);el('cameraTools').hidden=false;el('grid').setAttribute('aria-pressed','false');el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;applyBrand(source);el('station').replaceChildren(new Option('Vista general','-1'));
     source.manifest.views.forEach((v,i)=>el('station').add(new Option(v.name,String(i))));
     el('toolbar').hidden=false;el('notes').disabled=false;el('station').disabled=false;el('station').add(new Option('Sección','-2'));
     guide.install(source,true);el('shareView').hidden=source!==shared;selectView(-1);el('catalog').close();document.body.dataset.ready='true';
