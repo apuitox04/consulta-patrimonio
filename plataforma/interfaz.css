@@ -102,3 +102,18 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--l
 #cloudDownload{margin-top:6px}
 @media(max-width:760px){#lightMenu{right:58px;top:8px}}
 #pins.quiet .pin{pointer-events:none;opacity:.5}
+
+/* Recorrido automático, inventario y modo sin interfaz */
+#tourPlay[aria-pressed=true]{background:rgba(124,188,255,.2);color:var(--accent)}
+#tools{display:grid;gap:2px}#guide #inventory{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:5px 4px;border:0;background:none;text-align:left;color:var(--text)}
+body.clean header,body.clean footer,body.clean #guide,body.clean #stack,body.clean #cameraTools,body.clean #picked,body.clean #motion,body.clean #received,body.clean #viewMenu,body.clean #lightMenu{display:none!important}
+body.clean .workspace{height:100dvh}
+#cleanExit{position:fixed;right:14px;bottom:14px;z-index:7;padding:6px 12px;border:1px solid var(--edge);border-radius:999px;background:var(--glass);color:var(--muted);font-size:12px;opacity:.55}
+#cleanExit:hover,#cleanExit:focus-visible{opacity:1;color:var(--text)}
+/* Ventanas bajas: la barra lateral pasa a dos columnas y, si aún no cabe, se desplaza */
+@media(max-height:620px){
+#cameraTools{grid-template-columns:repeat(2,36px)}#cameraTools .sep{grid-column:1/-1}
+#viewMenu,#lightMenu{right:106px}#stack{max-width:calc(100% - 120px)}
+}
+@media(max-height:620px) and (max-width:760px){#viewMenu,#lightMenu{right:96px}#stack{max-width:calc(100% - 104px)}}
+@media(max-height:420px){#cameraTools{max-height:calc(100% - 20px);overflow-y:auto;scrollbar-width:none}}

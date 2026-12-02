@@ -1,11 +1,11 @@
-import {SystemLayers,systemOf} from './systems.js?mesa=8';
-import {projectGuide} from './guide.js?mesa=8';
-import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=8';
-import {webModel} from './material.js?mesa=8';
-import {SurveyScene} from './scene.js?mesa=8';
-import {comparison} from './compare.js?mesa=8';
-import {Elements} from './elements.js?mesa=8';
-import {encodeReview,decodeReview} from './review.js?mesa=8';
+import {SystemLayers,systemOf} from './systems.js?mesa=9';
+import {projectGuide} from './guide.js?mesa=9';
+import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=9';
+import {webModel} from './material.js?mesa=9';
+import {SurveyScene} from './scene.js?mesa=9';
+import {comparison} from './compare.js?mesa=9';
+import {Elements} from './elements.js?mesa=9';
+import {encodeReview,decodeReview} from './review.js?mesa=9';
 const el=id=>document.getElementById(id);
 const compareFrames=comparison(document.querySelector('main'),el('modelSlot'),el('photoSlot'),el('canvas'),el('image'));
 let scene,active,shared,currentView=-1,build=0,picture=0,photoURL=null,showing=false;
@@ -178,8 +178,8 @@ el('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscr
 el('helpBtn').onclick=()=>el('help').showModal();
 document.addEventListener('keydown',e=>{
   if(!active||e.ctrlKey||e.metaKey||e.altKey||!el('welcome').hidden||el('cameraTools').hidden||document.querySelector('dialog:modal')||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))return;
-  const key=e.key.toLowerCase(),id={m:'measure',a:'pin',g:'grid',x:'ghost',f:'home',c:'snapshot','?':'helpBtn'}[key];
-  if(id){e.preventDefault();el(id).click()}else if(key==='p'){e.preventDefault();project('top')}
+  const key=e.key.toLowerCase(),id={m:'measure',a:'pin',g:'grid',x:'ghost',f:'home',c:'snapshot',r:'spin','?':'helpBtn'}[key];
+  if(id){e.preventDefault();el(id).click()}else if(key==='p'){e.preventDefault();project('top')}else if(key==='h'){e.preventDefault();clean(!document.body.classList.contains('clean'))}
 });
 el('grid').onclick=()=>{
   const visible=scene.toggleGrid();
@@ -247,9 +247,10 @@ el('properties').onclick=()=>{const item=elements.selected;if(!item)return;
     for(const z of zones){const li=document.createElement('li'),name=document.createElement('b');name.textContent=z.zone||'Zona';if(z.condition)name.append(chip(z.condition));li.append(name,document.createTextNode(z.statement));list.append(li)}
   }
   field('Registros de origen',(item.record.fuentes||[]).filter(x=>typeof x==='string').join(', '));
+  if(!panel.children.length)field('Propiedades','El modelo no trae propiedades registradas para esta pieza.');
   guide.evidence(item);el('fitPart').textContent=solo?'Ver edificio completo':'Aislar y acercar';el('detail').show();
 };
-document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dialog:modal'))return;if(!el('viewMenu').hidden||!el('lightMenu').hidden)closeMenus();else if(el('detail').open)el('detail').close();else if(pinning)setPinning(false);else if(measuring)endMeasure()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dialog:modal'))return;if(document.body.classList.contains('clean'))clean(false);else if(!el('viewMenu').hidden||!el('lightMenu').hidden)closeMenus();else if(el('detail').open)el('detail').close();else if(pinning)setPinning(false);else if(measuring)endMeasure()});
 el('fitPart').onclick=()=>{const item=elements.selected;el('detail').close();if(solo){selectView(-1);return}selectView(-1);markElement(item.id,true);scene.frame(item.node)};
 el('annotate').onclick=()=>openNotes();
 el('hidePart').onclick=()=>{const item=elements.selected;if(!item)return;if(solo)selectView(-1);hiddenItems.add(item);markElement(null)};
@@ -293,9 +294,10 @@ async function restore(n){
   paint(typeof n.theme==='string'?n.theme:'');layers.restore(n.hiddenSystems);markElement(n.element,!!n.solo);scene.pose(n.camera);tagProjection();el('motion').hidden=scene.mode!=='eye';if(n.photo&&i>=0)await showPhoto();
 }
 
-function selectView(i){
+function selectView(i,auto=false){
+  if(!auto&&touring)tour(false);
   floorCode='';el('projectionTag').hidden=true;{const note=active.manifest.views[i]?.note;el('stationNote').textContent=note||'';el('stationNote').hidden=!note}guide.setMode(i===-2);clearPhoto();status('');el('received').hidden=true;markElement(null);el('cutBar').hidden=i!==-2;scene.cut(i===-2?Number(el('depth').value):null,el('cutAxis').value,el('cutFlip').checked);currentView=i;el('station').value=String(i);
-  const view=active.manifest.views[i];if(view)scene.pose(view);else if(i===-1 && active.manifest.tour?.openingView && active.manifest.views.some(v=>v.name===active.manifest.tour.openingView))scene.pose(active.manifest.views.find(v=>v.name===active.manifest.tour.openingView));else scene.home();
+  const view=active.manifest.views[i];if(view)scene.glide(view);else if(i===-1 && active.manifest.tour?.openingView && active.manifest.views.some(v=>v.name===active.manifest.tour.openingView))scene.pose(active.manifest.views.find(v=>v.name===active.manifest.tour.openingView));else scene.home();
   const total=active.manifest.views.length;el('route').hidden=!total||i===-2;el('tourStart').hidden=i>=0;
   for(const id of ['prevStation','routeStep','nextStation'])el(id).hidden=i<0;
   el('routeStep').textContent=(i+1)+' / '+total;el('prevStation').disabled=i<=0;el('nextStation').disabled=i>=total-1;
@@ -305,7 +307,7 @@ async function openProject(source,newRecord=null){
   const id=++build;status('Abriendo el modelo…');
   let model;
   try{
-    if(!scene){scene=new SurveyScene(el('canvas'));scene.onRender=placePins;bindSelection()}
+    if(!scene){scene=new SurveyScene(el('canvas'));scene.onRender=placePins;scene.onSpinEnd=()=>el('spin').setAttribute('aria-pressed','false');bindSelection()}
     status('Descargando geometría y texturas…');
     const raw=await source.read(source.manifest.model,(got,total)=>{if(id===build)status('Descargando geometría y texturas… '+(total?Math.min(100,Math.round(100*got/total))+' %':(got/1048576).toFixed(1)+' MB'),total?got/total:null)});
     source.fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -316,7 +318,7 @@ async function openProject(source,newRecord=null){
     if(id!==build){scene.dispose(model);return}
     elements?.dispose();measuring=false;measured=[];el('measureBar').hidden=true;el('measure').setAttribute('aria-pressed','false');el('ghost').setAttribute('aria-pressed','false');el('theme').value='';el('legend').hidden=true;el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);layers.populate(elements.items.values());hiddenItems=new Set();themeGet=null;themeHidden=new Set();el('backing').hidden=!elements.items.size;el('themeBacking').disabled=![...elements.items.values()].some(i=>Object.values(i.record.fields||{}).some(f=>f?.condition));el('lightTurn').value=129;el('lightPower').value=2;scene.light(129,2);panel(!matchMedia('(max-width:760px)').matches);el('cameraTools').hidden=false;el('grid').setAttribute('aria-pressed','false');el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;applyBrand(source);el('station').replaceChildren(new Option('Vista general','-1'));
     source.manifest.views.forEach((v,i)=>el('station').add(new Option(v.name,String(i))));
-    el('toolbar').hidden=false;el('notes').disabled=false;el('station').disabled=false;el('station').add(new Option('Sección','-2'));
+    el('toolbar').hidden=false;el('notes').disabled=false;el('inventory').disabled=false;tour(false);el('station').disabled=false;el('station').add(new Option('Sección','-2'));
     linkedPin=null;setPinning(false);guide.install(source,true);el('shareView').hidden=source!==shared;selectView(-1);refreshPins().catch(()=>{});el('catalog').close();document.body.dataset.ready='true';
   }catch(e){if(model&&model!==scene?.root)scene.dispose(model);if(id===build){status(active?'':errorText(e));throw e}}
 }
@@ -343,6 +345,26 @@ function expandPhoto(){if(!photoURL)return;el('largeTitle').textContent=active.m
 el('image').onclick=expandPhoto;el('image').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();expandPhoto()}};
 el('photo').onclick=showPhoto;el('station').onchange=e=>selectView(+e.target.value);el('home').onclick=()=>selectView(-1);
 el('tourStart').onclick=()=>selectView(0);el('prevStation').onclick=()=>selectView(currentView-1);el('nextStation').onclick=()=>selectView(currentView+1);
+// Recorrido automático: avanza una estación cada pocos segundos y se detiene en la última o al intervenir.
+let touring=null;
+function tour(on){
+  clearInterval(touring);touring=null;el('tourPlay').setAttribute('aria-pressed',String(on));if(!on)return;
+  if(currentView>=active.manifest.views.length-1)selectView(0,true);
+  touring=setInterval(()=>{if(currentView>=active.manifest.views.length-1||document.querySelector('dialog:modal')){tour(false);return}selectView(currentView+1,true)},7000);
+}
+el('tourPlay').onclick=()=>tour(!touring);
+// Giro automático y modo sin interfaz, para presentar el modelo.
+el('spin').onclick=()=>{const on=el('spin').getAttribute('aria-pressed')!=='true';if(on&&currentView>=0)selectView(-1);el('spin').setAttribute('aria-pressed',String(on));scene.spin(on)};
+function clean(on){document.body.classList.toggle('clean',on);el('cleanExit').hidden=!on;if(on)closeMenus()}
+el('clean').onclick=()=>clean(true);el('cleanExit').onclick=()=>clean(false);
+// Inventario de piezas con sus condiciones documentales, separado por punto y coma para hojas de cálculo en español.
+el('inventory').onclick=()=>{
+  const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"',state=(item,key)=>{const code=item.record.fields?.[key]?.condition;return code?conditionName(code):''};
+  const rows=[['Código','Nombre','Nivel','Clase IFC','Sistema','GUID IFC','Presencia visible','Posición','Forma','Espesor','Registros de origen']];
+  for(const item of elements.items.values())rows.push([item.code,item.title,item.level,item.type,systemOf(item),item.node.userData.guid,state(item,'visible_presence'),state(item,'position'),state(item,'shape'),state(item,'thickness'),(item.record.fuentes||[]).join(', ')]);
+  const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
+  a.href=url;a.download='inventario.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
 el('forward').onclick=()=>scene.step(1);el('back').onclick=()=>scene.step(-1);
 document.addEventListener('keydown',e=>{if(scene?.mode!=='eye'||document.querySelector('dialog[open]')||['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement.tagName))return;if(['ArrowUp','ArrowDown','w','s'].includes(e.key)){e.preventDefault();scene.step(['ArrowUp','w'].includes(e.key)?1:-1)}
   else if(['ArrowLeft','ArrowRight'].includes(e.key)&&currentView>=0){const next=currentView+(e.key==='ArrowRight'?1:-1);if(active.manifest.views[next]){e.preventDefault();selectView(next)}}});

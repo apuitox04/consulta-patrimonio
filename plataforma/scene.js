@@ -1,4 +1,4 @@
-import {addMirrors} from './mirror.js?mesa=8';
+import {addMirrors} from './mirror.js?mesa=9';
 const T=window.THREE;
 export class SurveyScene{
   constructor(host){
@@ -6,7 +6,7 @@ export class SurveyScene{
     this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;
     this.renderer.physicallyCorrectLights=true;host.append(this.renderer.domElement);
     this.scene=new T.Scene();this.camera=this.persp=new T.PerspectiveCamera(42,1,.01,400);this.ortho=new T.OrthographicCamera(-1,1,1,-1,.01,400);this.half=1;
-    this.controls=new T.OrbitControls(this.camera,this.renderer.domElement);this.controls.addEventListener('change',()=>this.render());
+    this.controls=new T.OrbitControls(this.camera,this.renderer.domElement);this.controls.addEventListener('change',()=>this.render());this.controls.addEventListener('start',()=>{this.gliding=(this.gliding||0)+1;this.spin(false)});
     this.scene.add(new T.HemisphereLight(0xfffaf2,0xb6af9c,1.75));
     const sun=this.sun=new T.DirectionalLight(0xffecd4,2);sun.position.set(-8,16,10);this.scene.add(sun);
     this.mode='orbit';this.start=null;this.photoDistance=1;
@@ -147,7 +147,27 @@ export class SurveyScene{
     const eye=top?center.clone().add(new T.Vector3(0,far,0)).addScaledVector(out,-far*.0005):center.clone().addScaledVector(out,far);
     this.pose({eye:eye.toArray(),target:center.toArray(),mode:'orbit',fov:42,projection:{half,zoom:1}});
   }
-  pose(v){this.mode=v.mode==='eye'?'eye':'orbit';this.start=null;this.controls.enabled=this.mode==='orbit';this.persp.fov=v.fov||55;
+  // Moves the perspective camera to a view over a short interval. Any other pose, or the user taking the controls, ends it.
+  glide(v,ms=650){
+    if(this.camera!==this.persp||v.projection||!this.root||matchMedia('(prefers-reduced-motion: reduce)').matches){this.pose(v);return}
+    const from={eye:this.persp.position.clone(),turn:this.persp.quaternion.clone(),fov:this.persp.fov};
+    this.pose(v);
+    const to={eye:this.persp.position.clone(),turn:this.persp.quaternion.clone(),fov:this.persp.fov},began=performance.now(),run=this.gliding=(this.gliding||0)+1;
+    const frame=now=>{
+      if(run!==this.gliding)return;
+      const t=Math.min(1,Math.max(0,(now-began)/ms)),k=t*t*(3-2*t);
+      this.persp.position.lerpVectors(from.eye,to.eye,k);this.persp.quaternion.copy(from.turn).slerp(to.turn,k);this.persp.fov=from.fov+(to.fov-from.fov)*k;this.persp.updateProjectionMatrix();this.render();
+      if(t<1)requestAnimationFrame(frame);
+    };
+    frame(began);
+  }
+  // Slow turn around the target while enabled, in orbit views only.
+  spin(on){
+    if(!on||this.mode!=='orbit'){if(this.spinning){this.spinning=false;this.controls.autoRotate=false;this.onSpinEnd?.()}return}
+    if(this.spinning)return;this.spinning=true;this.controls.autoRotate=true;this.controls.autoRotateSpeed=1.2;
+    const turn=()=>{if(!this.spinning)return;this.controls.update();this.render();requestAnimationFrame(turn)};requestAnimationFrame(turn);
+  }
+  pose(v){this.gliding=(this.gliding||0)+1;if(v.mode==='eye')this.spin(false);this.mode=v.mode==='eye'?'eye':'orbit';this.start=null;this.controls.enabled=this.mode==='orbit';this.persp.fov=v.fov||55;
     const flat=this.mode==='orbit'&&v.projection&&v.projection.half>0&&Number.isFinite(v.projection.half);
     this.camera=this.controls.object=flat?this.ortho:this.persp;
     const eye=new T.Vector3().fromArray(v.eye),target=new T.Vector3().fromArray(v.target);
