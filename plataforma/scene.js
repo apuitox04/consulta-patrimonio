@@ -1,4 +1,4 @@
-import {addMirrors} from './mirror.js?mesa=7';
+import {addMirrors} from './mirror.js?mesa=8';
 const T=window.THREE;
 export class SurveyScene{
   constructor(host){
@@ -8,7 +8,7 @@ export class SurveyScene{
     this.scene=new T.Scene();this.camera=this.persp=new T.PerspectiveCamera(42,1,.01,400);this.ortho=new T.OrthographicCamera(-1,1,1,-1,.01,400);this.half=1;
     this.controls=new T.OrbitControls(this.camera,this.renderer.domElement);this.controls.addEventListener('change',()=>this.render());
     this.scene.add(new T.HemisphereLight(0xfffaf2,0xb6af9c,1.75));
-    const sun=new T.DirectionalLight(0xffecd4,2);sun.position.set(-8,16,10);this.scene.add(sun);
+    const sun=this.sun=new T.DirectionalLight(0xffecd4,2);sun.position.set(-8,16,10);this.scene.add(sun);
     this.mode='orbit';this.start=null;this.photoDistance=1;
     this.renderer.domElement.addEventListener('pointerdown',e=>{if(this.mode!=='eye')return;this.start=[e.pointerId,e.clientX,e.clientY];e.target.setPointerCapture(e.pointerId)});
     this.renderer.domElement.addEventListener('pointermove',e=>{
@@ -95,7 +95,14 @@ export class SurveyScene{
     }
     this.pose({eye:center.clone().addScaledVector(dir,dist).toArray(),target:center.toArray(),fov:42,mode:'orbit'});
   }
-  render(){this.renderer.render(this.scene,this.camera)}
+  render(){this.renderer.render(this.scene,this.camera);this.onRender?.()}
+  // Direction of the main light around the vertical, in degrees, and its intensity.
+  light(turn,power){const reach=Math.hypot(8,10),angle=turn*Math.PI/180;this.sun.position.set(reach*Math.cos(angle),16,reach*Math.sin(angle));this.sun.intensity=power;this.render()}
+  // Position of a world point on the canvas, in CSS pixels, and whether it lies inside the view and the cut.
+  screen(point){
+    const v=point.clone().project(this.camera),canvas=this.renderer.domElement;
+    return {x:(v.x+1)/2*canvas.clientWidth,y:(1-v.y)/2*canvas.clientHeight,visible:Math.abs(v.x)<=1&&Math.abs(v.y)<=1&&v.z>-1&&v.z<1&&this.renderer.clippingPlanes.every(p=>p.distanceToPoint(point)>=0)};
+  }
   resize(){const w=this.host.clientWidth,h=this.host.clientHeight;if(!w||!h)return;this.renderer.setSize(w,h,false);this.persp.aspect=w/h;this.persp.updateProjectionMatrix();this.fitOrtho();this.render()}
   fitOrtho(){const wide=this.half*this.persp.aspect;Object.assign(this.ortho,{left:-wide,right:wide,top:this.half,bottom:-this.half});this.ortho.updateProjectionMatrix()}
   async decode(buffer){

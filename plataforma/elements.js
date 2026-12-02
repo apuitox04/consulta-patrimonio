@@ -34,11 +34,11 @@ export class Elements{
     this.selected=item;if(this.ghosted)this.style();
   }
   // Flat colour per documented condition of one attribute; an empty attribute restores the model's materials.
-  paint(attribute,palette){this.attribute=attribute;this.palette=palette;this.style()}
+  // `colorOf` gives the colour of a piece, or is null to restore the model's materials.
+  paint(colorOf){this.colorOf=colorOf;this.style()}
   // See-through display: every piece but the selected one becomes a faint veil.
   ghost(on){this.ghosted=on;this.style()}
   style(){
-    const attribute=this.attribute,palette=this.palette;
     for(const mesh of this.meshes){
       const original=this.materials.get(mesh)||mesh.material,owner=this.owners.get(mesh);
       this.materials.set(mesh,original);
@@ -46,8 +46,8 @@ export class Elements{
         if(!this.veil)this.veil=new T.MeshBasicMaterial({color:0xa9c4dc,transparent:true,opacity:.11,depthWrite:false,side:T.DoubleSide});
         mesh.material=this.veil;continue;
       }
-      if(!attribute){mesh.material=original;continue}
-      const color=palette[owner?.record.fields?.[attribute]?.condition]||palette[''],clear=!Array.isArray(original)&&original.transparent;
+      if(!this.colorOf){mesh.material=original;continue}
+      const color=this.colorOf(owner),clear=!Array.isArray(original)&&original.transparent;
       const side=Array.isArray(original)?T.FrontSide:original.side;
       // Neighbouring pieces of one condition take slightly different depths of the same hue so they stay distinguishable.
       const depth=[1,.8,.92,.74,.86][(owner?.order||0)%5],key=color+clear+side+depth;
@@ -61,18 +61,24 @@ export class Elements{
       mesh.material=swatch;
     }
   }
-  tally(attribute){
-    const counts=new Map();
-    for(const item of this.items.values()){const code=item.record.fields?.[attribute]?.condition||'';counts.set(code,(counts.get(code)||0)+1)}
-    return [...counts].sort((a,b)=>b[1]-a[1]);
-  }
-  dispose(){this.ghosted=false;this.paint('');this.clear();this.veil?.dispose();this.veil=null;for(const swatch of this.swatches.values())swatch.dispose();this.swatches.clear()}
+  dispose(){this.ghosted=false;this.paint(null);this.clear();this.veil?.dispose();this.veil=null;for(const swatch of this.swatches.values())swatch.dispose();this.swatches.clear()}
   hit(e){return this.pick(e)?.item}
-  pick(e){
+  // With `snap`, the point moves to a vertex of the hit triangle when one lies within 14 px of the pointer.
+  pick(e,snap=false){
     const {camera,renderer}=this.scene,rect=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera);
     function inScene(o){for(let n=o;n;n=n.parent)if(!n.visible)return false;return true}
     const hit=ray.intersectObjects(this.meshes,false).find(h=>inScene(h.object)&&renderer.clippingPlanes.every(p=>p.distanceToPoint(h.point)>=0));
-    return hit&&{item:this.owners.get(hit.object),point:hit.point.clone()};
+    if(!hit)return null;
+    const result={item:this.owners.get(hit.object),point:hit.point.clone(),snapped:false},position=hit.object.geometry.attributes.position;
+    if(snap&&hit.face&&position){
+      const corner=new T.Vector3();let reach=14;
+      for(const index of [hit.face.a,hit.face.b,hit.face.c]){
+        corner.fromBufferAttribute(position,index).applyMatrix4(hit.object.matrixWorld);const shown=corner.clone().project(camera);
+        const gap=Math.hypot((shown.x+1)/2*rect.width-(e.clientX-rect.left),(1-shown.y)/2*rect.height-(e.clientY-rect.top));
+        if(gap<reach){reach=gap;result.point.copy(corner);result.snapped=true}
+      }
+    }
+    return result;
   }
 }
