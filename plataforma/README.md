@@ -52,6 +52,8 @@ La barra lateral de la escena agrupa las herramientas; al pasar el cursor se mue
 
 **Giro automático** hace girar el modelo despacio alrededor de su centro hasta que se toca la escena. **Ocultar la interfaz** deja solo el modelo, para presentar o capturar; se vuelve con Escape, con H o con el botón de la esquina. **Inventario en CSV**, al pie del explorador, descarga la lista de piezas con su código, nivel, clase IFC, sistema, GUID y las condiciones documentales declaradas, separada por punto y coma.
 
+**Restablecer la escena**, al pie del explorador, vuelve a la vista general con los materiales del modelo, todas las piezas visibles y la luz por defecto. La primera vez que se abre un modelo en un navegador se muestra una pista con los gestos básicos.
+
 **Guardar imagen de la vista** descarga un PNG del encuadre actual sobre fondo blanco.
 
 ## Abrir un trabajo
@@ -88,7 +90,7 @@ Elige la vista y ajusta la cámara. **Observaciones → Guardar con este encuadr
 
 ### Revisar una pieza y devolver el hallazgo al autor
 
-Pulsa una pieza en la escena para ver su nombre; un clic fuera del modelo quita la selección. Pulsa ese nombre para consultar las propiedades que figuran en el modelo, incluido el GUID IFC cuando exista. Cuando la pieza trae un `registro_patrimonial`, la ficha muestra la presencia visible, la posición, la forma y el espesor con la condición documental que el registro declara para cada atributo, su desglose por zonas y los registros de origen. Las condiciones se leen del modelo; el visor no las calcula ni las interpreta como clases de precisión. **Buscar pieza** permite localizar un elemento interior por nombre, nivel o identificador y verlo aislado. **Sección**, en el selector de vistas, abre un corte desplazable.
+Con ratón, el nombre de la pieza aparece al pasar el cursor. Pulsa una pieza en la escena para seleccionarla; un clic fuera del modelo quita la selección y una doble pulsación sobre un punto lo convierte en el centro del giro y acerca la cámara. Junto a la pieza seleccionada, **Aislar** la muestra sola y **Ver todo** recupera el edificio. Pulsa ese nombre para consultar las propiedades que figuran en el modelo, incluido el GUID IFC cuando exista. Cuando la pieza trae un `registro_patrimonial`, la ficha muestra la presencia visible, la posición, la forma y el espesor con la condición documental que el registro declara para cada atributo, su desglose por zonas y los registros de origen. Las condiciones se leen del modelo; el visor no las calcula ni las interpreta como clases de precisión. **Buscar pieza** permite localizar un elemento interior por nombre, nivel o identificador y verlo aislado. **Sección**, en el selector de vistas, abre un corte desplazable.
 
 Con la pieza seleccionada, **Anotar** guarda el comentario, la pieza y el encuadre. Para los proyectos abiertos por enlace, **Observaciones → Compartir** genera una dirección que recupera el comentario, la selección, el plano de corte y la fotografía activa en otro navegador. El enlace contiene una copia de esa observación y la clave del proyecto en el fragmento. Entrégalo sólo a quienes deban acceder al modelo. Los cambios posteriores requieren compartir un enlace nuevo. Los proyectos importados localmente conservan el intercambio mediante JSON.
 

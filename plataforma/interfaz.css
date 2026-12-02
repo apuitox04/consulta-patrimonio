@@ -117,3 +117,12 @@ body.clean .workspace{height:100dvh}
 }
 @media(max-height:620px) and (max-width:760px){#viewMenu,#lightMenu{right:96px}#stack{max-width:calc(100% - 104px)}}
 @media(max-height:420px){#cameraTools{max-height:calc(100% - 20px);overflow-y:auto;scrollbar-width:none}}
+
+/* Nombre bajo el cursor, pista de uso y acciones de la pieza */
+#hoverTip{position:absolute;left:0;top:0;z-index:2;max-width:260px;padding:4px 9px;border:1px solid var(--edge);border-radius:7px;background:#0b0f13e6;color:var(--text);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#hint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:10px;max-width:calc(100% - 28px);padding:8px 8px 8px 14px;border:1px solid var(--edge);border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 8px 28px rgba(0,0,0,.34);color:#dbe4eb;font-size:12px}
+#hint button{flex:none;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:var(--muted)}
+#isolate{background:transparent;border:0;color:var(--muted)}#isolate:hover{color:var(--text)}
+#guide #resetAll{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:5px 4px;border:0;background:none;text-align:left;color:var(--muted)}#guide #resetAll:hover{color:var(--text)}
+body.clean #hint,body.clean #hoverTip{display:none!important}
+@media(max-width:760px){#hint{bottom:60px;border-radius:14px;font-size:11px}}
