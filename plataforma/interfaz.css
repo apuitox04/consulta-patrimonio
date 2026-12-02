@@ -126,3 +126,13 @@ body.clean .workspace{height:100dvh}
 #guide #resetAll{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:5px 4px;border:0;background:none;text-align:left;color:var(--muted)}#guide #resetAll:hover{color:var(--text)}
 body.clean #hint,body.clean #hoverTip{display:none!important}
 @media(max-width:760px){#hint{bottom:60px;border-radius:14px;font-size:11px}}
+
+/* Barra compacta en el teléfono y vista sencilla */
+#cameraTools #moreTools{display:none}
+#modeLine{margin:14px 0 0}#modeSwitch{font-size:13px;color:var(--accent)}
+body.plain #backing,body.plain #inventory,body.plain #ghost,body.plain #grid,body.plain #light{display:none!important}
+@media(max-width:760px){
+#cameraTools #moreTools{display:grid}
+#cameraTools:not(.open) .extra,#cameraTools:not(.open) .sep{display:none}
+#cameraTools.open #moreTools{background:rgba(124,188,255,.2);color:var(--accent)}
+}

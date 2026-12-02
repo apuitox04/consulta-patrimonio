@@ -4,7 +4,7 @@ Plataforma estática para revisar modelos de distintos trabajos con sus fotograf
 
 ## Consultar la entrega
 
-El enlace completo abre el proyecto en su vista general. **Sección** abre la sección desplazable. El plano de corte puede ser uno de los dos verticales o el horizontal, se desplaza con **Profundidad** y **Invertir** conserva el lado contrario. Cuando el proyecto contiene plantas documentadas, el selector corta el modelo 1,20 m por encima de la cara superior del pavimento de referencia y lo encuadra en planta. Se trata de una altura de consulta. Se recupera la vista general al desactivar **Sección**.
+El enlace completo abre el proyecto en su vista general. **Sección** abre la sección desplazable. Las piezas cortadas se muestran rellenas con un tono uniforme: mientras hay un corte, sus caras interiores se dibujan en ese tono. El plano de corte puede ser uno de los dos verticales o el horizontal, se desplaza con **Profundidad** y **Invertir** conserva el lado contrario. Cuando el proyecto contiene plantas documentadas, el selector corta el modelo 1,20 m por encima de la cara superior del pavimento de referencia y lo encuadra en planta. Se trata de una altura de consulta. Se recupera la vista general al desactivar **Sección**.
 
 **Iniciar visita** abre la primera estación del proyecto y las flechas de la barra recorren las demás en el orden en que figuran en `views`. El contador y el pie de la ventana indican la estación actual y el total. Con la escena activa, las teclas ← y → cambian de estación. En cada estación, **Ver fotografía** abre la fotografía de campo asociada junto al modelo. El botón de reproducción recorre las estaciones solo, una cada siete segundos, y se detiene en la última o al cambiar de vista a mano. El paso de una estación a otra se hace con un desplazamiento breve de la cámara, que se omite cuando el sistema pide reducir el movimiento.
 
@@ -95,6 +95,10 @@ Con ratón, el nombre de la pieza aparece al pasar el cursor. Pulsa una pieza en
 Con la pieza seleccionada, **Anotar** guarda el comentario, la pieza y el encuadre. Para los proyectos abiertos por enlace, **Observaciones → Compartir** genera una dirección que recupera el comentario, la selección, el plano de corte y la fotografía activa en otro navegador. El enlace contiene una copia de esa observación y la clave del proyecto en el fragmento. Entrégalo sólo a quienes deban acceder al modelo. Los cambios posteriores requieren compartir un enlace nuevo. Los proyectos importados localmente conservan el intercambio mediante JSON.
 
 ## Proyectos compartidos por enlace
+
+Los archivos cifrados que se descargan quedan guardados en el navegador. En una visita posterior se usan de inmediato y solo se comprueba con el servidor que no hayan cambiado; si cambiaron, se descartan y se vuelven a descargar. La ficha del proyecto se pide siempre a la red cuando hay conexión.
+
+Añadir `&modo=sencillo` a la dirección abre la **vista sencilla**, pensada para quien no es técnico: la misma consulta sin identificadores IFC, registros de origen, inventario ni herramientas de color y filtro. Se cambia de una vista a otra desde **Ayuda y atajos**. En el teléfono, la barra lateral muestra las herramientas principales y el botón de los tres puntos despliega el resto.
 
 La dirección `?p=<proyecto>#<clave>` abre un caso cifrado. El navegador descifra sus archivos en memoria. La clave se distribuye en el enlace de revisión. El repositorio público sólo contiene los activos cifrados del caso. Para el desarrollo local, sirve la raíz del repositorio con `python -m http.server 8000` y abre `http://localhost:8000/plataforma/`.
 

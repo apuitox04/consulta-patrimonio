@@ -1,12 +1,17 @@
-import {SystemLayers,systemOf} from './systems.js?mesa=10';
-import {projectGuide} from './guide.js?mesa=10';
-import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=10';
-import {webModel} from './material.js?mesa=10';
-import {SurveyScene} from './scene.js?mesa=10';
-import {comparison} from './compare.js?mesa=10';
-import {Elements} from './elements.js?mesa=10';
-import {encodeReview,decodeReview} from './review.js?mesa=10';
+import {SystemLayers,systemOf} from './systems.js?mesa=11';
+import {projectGuide} from './guide.js?mesa=11';
+import {listProjects,getProject,notesFor,importNotes,saveNote,importFiles,storeProject,localSource,linkedSource} from './projects.js?mesa=11';
+import {webModel} from './material.js?mesa=11';
+import {SurveyScene} from './scene.js?mesa=11';
+import {comparison} from './compare.js?mesa=11';
+import {Elements} from './elements.js?mesa=11';
+import {encodeReview,decodeReview} from './review.js?mesa=11';
 const el=id=>document.getElementById(id);
+// Vista sencilla (?modo=sencillo): la misma consulta sin identificadores ni herramientas de análisis, para quien no es técnico.
+const plain=new URLSearchParams(location.search).get('modo')==='sencillo';document.body.classList.toggle('plain',plain);
+el('modeSwitch').textContent=plain?'Cambiar a la vista técnica':'Cambiar a la vista sencilla';
+el('modeSwitch').onclick=()=>{const url=new URL(location.href);if(plain)url.searchParams.delete('modo');else url.searchParams.set('modo','sencillo');location.href=url.href};
+el('moreTools').onclick=()=>{const open=el('cameraTools').classList.toggle('open');el('moreTools').setAttribute('aria-expanded',String(open))};
 const compareFrames=comparison(document.querySelector('main'),el('modelSlot'),el('photoSlot'),el('canvas'),el('image'));
 let scene,active,shared,currentView=-1,build=0,picture=0,photoURL=null,showing=false;
 function status(msg,ratio){
@@ -249,7 +254,7 @@ el('term').oninput=search;el('unpick').onclick=()=>{if(solo)selectView(-1);else 
 el('properties').onclick=()=>{const item=elements.selected;if(!item)return;
   el('partTitle').textContent=item.title;const panel=el('partFields');panel.replaceChildren();
   function field(k,v){if(!v)return;const p=document.createElement('p'),b=document.createElement('b');b.textContent=k;p.append(b,document.createTextNode(v));panel.append(p);return b}
-  field('Identificación',[item.code,item.type,item.level].filter(Boolean).join(' · '));field('Identificador IFC',item.node.userData.guid);
+  field('Identificación',[item.code,plain?'':item.type,item.level].filter(Boolean).join(' · '));if(!plain)field('Identificador IFC',item.node.userData.guid);
   const f=item.record.fields||{};
   for(const [key,label] of [['visible_presence','Presencia visible'],['position','Posición'],['shape','Forma'],['thickness','Espesor']]){
     const data=f[key],title=field(label,data?.statement);if(!title)continue;
@@ -258,7 +263,7 @@ el('properties').onclick=()=>{const item=elements.selected;if(!item)return;
     const list=document.createElement('ul');list.className='zones';panel.append(list);
     for(const z of zones){const li=document.createElement('li'),name=document.createElement('b');name.textContent=z.zone||'Zona';if(z.condition)name.append(chip(z.condition));li.append(name,document.createTextNode(z.statement));list.append(li)}
   }
-  field('Registros de origen',(item.record.fuentes||[]).filter(x=>typeof x==='string').join(', '));
+  if(!plain)field('Registros de origen',(item.record.fuentes||[]).filter(x=>typeof x==='string').join(', '));
   if(!panel.children.length)field('Propiedades','El modelo no trae propiedades registradas para esta pieza.');
   guide.evidence(item);el('fitPart').textContent=solo?'Ver edificio completo':'Aislar y acercar';el('detail').show();
 };

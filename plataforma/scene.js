@@ -1,11 +1,11 @@
-import {addMirrors} from './mirror.js?mesa=10';
+import {addMirrors} from './mirror.js?mesa=11';
 const T=window.THREE;
 export class SurveyScene{
   constructor(host){
     this.host=host;this.renderer=new T.WebGLRenderer({antialias:true,alpha:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));this.renderer.outputEncoding=T.sRGBEncoding;
     this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;
     this.renderer.physicallyCorrectLights=true;host.append(this.renderer.domElement);
-    this.scene=new T.Scene();this.camera=this.persp=new T.PerspectiveCamera(42,1,.01,400);this.ortho=new T.OrthographicCamera(-1,1,1,-1,.01,400);this.half=1;
+    this.cutFill={value:0};this.scene=new T.Scene();this.camera=this.persp=new T.PerspectiveCamera(42,1,.01,400);this.ortho=new T.OrthographicCamera(-1,1,1,-1,.01,400);this.half=1;
     this.controls=new T.OrbitControls(this.camera,this.renderer.domElement);this.controls.addEventListener('change',()=>this.render());this.controls.addEventListener('start',()=>{this.gliding=(this.gliding||0)+1;this.spin(false)});
     this.scene.add(new T.HemisphereLight(0xfffaf2,0xb6af9c,1.75));
     const sun=this.sun=new T.DirectionalLight(0xffecd4,2);sun.position.set(-8,16,10);this.scene.add(sun);
@@ -48,7 +48,7 @@ export class SurveyScene{
   }
   // The plane keeps the side below `percent` of the model's extent along the axis; `flip` keeps the other side.
   cut(percent,axis='z',flip=false){
-    this.cutValue=percent;this.cutAxis=axis;this.cutFlip=flip;
+    this.cutValue=percent;this.cutAxis=axis;this.cutFlip=flip;this.cutFill.value=percent===null?0:1;if(this.ground)this.ground.visible=percent===null;
     if(percent===null)this.renderer.clippingPlanes=[];
     else{
       const at=this.box.min[axis]+(this.box.max[axis]-this.box.min[axis])*percent/100,normal=new T.Vector3();
@@ -79,7 +79,7 @@ export class SurveyScene{
     const bounds=new T.Box3().setFromObject(object);
     const center=bounds.getCenter(new T.Vector3());
     const size=bounds.getSize(new T.Vector3());
-    this.cutValue=null;
+    this.cutValue=null;this.cutFill.value=1;if(this.ground)this.ground.visible=false;
     this.renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,-1,0),bounds.max.y+1.2)];
     const half=Math.max(size.z,size.x/this.persp.aspect)*.62;
     const height=Math.max(half/Math.tan(Math.PI/8),1);
@@ -119,9 +119,18 @@ export class SurveyScene{
   install(root){this.measure(null);if(this.grid){this.scene.remove(this.grid);this.dispose(this.grid);this.grid=null}if(this.root){this.scene.remove(this.root);this.dispose(this.root)}this.root=root;addMirrors(root,this.persp);this.scene.add(root);this.box=new T.Box3().setFromObject(root);this.settle(root);this.bearing=this.facing(root);this.scale=this.box.getSize(new T.Vector3()).length()||1;this.home()}
   home(){this.frame(this.root)}
   // Sharper textures at grazing angles and a soft shade on the ground under the model, so it does not appear to float.
+  // While a cut is active, the inner faces of the pieces are drawn in one flat tone, so cut solids read as filled instead of hollow.
+  fill(material){
+    if(!material||material.isShaderMaterial||material.userData.cutFill)return;material.userData.cutFill=true;const state=this.cutFill;
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.cutFill=state;
+      shader.fragmentShader='uniform float cutFill;\n'+shader.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\n\tif(cutFill>0.5&&!gl_FrontFacing)gl_FragColor=vec4(0.27,0.32,0.38,gl_FragColor.a);');
+    };
+    material.needsUpdate=true;
+  }
   settle(root){
     const sharp=this.renderer.capabilities.getMaxAnisotropy();
-    root.traverse(o=>{for(const m of [].concat(o.material||[]))if(m.map&&m.map.anisotropy!==sharp){m.map.anisotropy=sharp;m.map.needsUpdate=true}});
+    root.traverse(o=>{for(const m of [].concat(o.material||[])){this.fill(m);if(m.map&&m.map.anisotropy!==sharp){m.map.anisotropy=sharp;m.map.needsUpdate=true}}});
     if(this.ground){this.scene.remove(this.ground);this.ground.geometry.dispose();this.ground.material.map.dispose();this.ground.material.dispose();this.ground=null}
     if(root.isPoints)return;
     const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const pen=canvas.getContext('2d'),fade=pen.createRadialGradient(128,128,20,128,128,128);
