@@ -136,3 +136,7 @@ body.plain #backing,body.plain #inventory,body.plain #ghost,body.plain #grid,bod
 #cameraTools:not(.open) .extra,#cameraTools:not(.open) .sep{display:none}
 #cameraTools.open #moreTools{background:rgba(124,188,255,.2);color:var(--accent)}
 }
+
+@media (max-width: 760px) {
+  header #siteMap span { position: absolute; clip-path: inset(100%); width: 1px; height: 1px; overflow: hidden; }
+}

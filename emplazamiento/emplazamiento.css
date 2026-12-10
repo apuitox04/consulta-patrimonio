@@ -1,0 +1,64 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #151d25;
+  color: #edf2f7;
+  --muted: #b3c0cc;
+  --line: #384653;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1440px; margin: auto; padding: clamp(16px, 3vw, 36px); }
+.project-bar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 20px;
+}
+.heading p { color: var(--muted); margin: 0 0 5px; font-size: .87rem; }
+.heading p span { margin-inline: .35em; }
+h1 { font-size: clamp(1.45rem, 3vw, 2.2rem); line-height: 1.15; margin: 0; font-weight: 650; }
+h2 { margin: 0; font-size: 1rem; font-weight: 650; }
+.map { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #202a34; }
+.map-head, footer {
+  padding: 11px 15px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+}
+.map-head { justify-content: space-between; }
+.map-head span, footer { font-size: .81rem; color: var(--muted); }
+.map-head i {
+  display: inline-block;
+  inline-size: .72rem;
+  block-size: .72rem;
+  border: 2px solid #f4c56c;
+  margin-right: .35em;
+  vertical-align: -.02em;
+}
+iframe { display: block; width: 100%; height: clamp(320px, 70dvh, 780px); border: 0; background: #101820; }
+a { color: #c2dcf5; text-underline-offset: .15em; }
+button, input { font: inherit; }
+button {
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: #293643;
+  padding: 10px 14px;
+  color: inherit;
+  cursor: pointer;
+}
+button.primary { font-weight: 650; color: #fff; background: #285e92; border-color: #5485b5; }
+button.primary:hover { background: #3575ad; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #b6d9fa; outline-offset: 3px; }
+dialog { max-width: min(460px, calc(100% - 32px)); padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: #202a34; color: inherit; }
+dialog::backdrop { background: rgb(9 13 17 / 76%); }
+dialog p { color: var(--muted); }
+dialog input { display: block; width: 100%; margin-top: 5px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; }
+#reviewError { color: #ffd7b8; }
+.actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 18px; }
+@media (max-width: 580px) {
+  .project-bar { align-items: start; flex-direction: column; gap: 12px; padding-bottom: 14px; }
+  iframe { height: clamp(310px, 56dvh, 600px); }
+}

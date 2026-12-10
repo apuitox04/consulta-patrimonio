@@ -24,6 +24,10 @@ La portada, las plantas y los vínculos documentales se declaran en `proyecto.js
 }
 ```
 
+## Emplazamiento de Maluenda
+
+Con el caso abierto, **Emplazamiento** lleva a la ortofoto y a la parcela catastral. **Abrir visita BIM** regresa a la estación «Sala de entrada». Consulta las fuentes cartográficas y el procedimiento de publicación en [Emplazamiento](../emplazamiento/README.md).
+
 ## Portada y marca
 
 Un enlace compartido abre primero la portada del proyecto: nombre, fotografía de portada, número de estaciones y documentos y el avance de la descarga. Al terminar ofrece **Explorar el modelo** e **Iniciar visita**. Los enlaces que ya llevan una vista o una observación entran directamente en ella.

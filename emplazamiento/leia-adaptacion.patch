@@ -1,0 +1,79 @@
+diff --git a/src/lib/components/Page.svelte b/src/lib/components/Page.svelte
+index a9f02fc..d0a5543 100644
+--- a/src/lib/components/Page.svelte
++++ b/src/lib/components/Page.svelte
+@@ -26,7 +26,6 @@
+ 	import MapToolLayerManager from "./tools/MapToolLayerManager/MapToolLayerManager.svelte";
+ 	import MapToolBookmark from "./tools/MapToolBookmarks/MapToolBookmarks.svelte";
+ 	import MapToolCesiumMeasure from "./tools/MapToolCesiumMeasure/MapToolCesiumMeasure.svelte";
+-	import MapToolStories from "./tools/MapToolStories/MapToolStories.svelte";
+ 	import MapToolCesiumControls from "./tools/MapToolCesiumControls/MapToolCesiumControls.svelte";
+ 	import MapToolInfo from "./tools/MapToolInfo/MapToolInfo.svelte";
+ 	import MapToolHelp from "./tools/MapToolHelp/MapToolHelp.svelte";
+@@ -64,7 +63,6 @@
+ 		layerLibrary: MapToolLayerLibrary,
+ 		layerManager: MapToolLayerManager,
+ 		flooding: MapToolFlooding,
+-		stories: MapToolStories,
+ 		projects: MapToolProjects,
+ 		bookmarks: MapToolBookmark,
+ 		measure: MapToolCesiumMeasure,
+diff --git a/src/routes-static/+layout.svelte b/src/routes-static/+layout.svelte
+index e50f7fa..423ac68 100644
+--- a/src/routes-static/+layout.svelte
++++ b/src/routes-static/+layout.svelte
+@@ -1,7 +1,5 @@
+ <script lang="ts">
+-	import { onMount } from 'svelte';
+ 	import { app } from '$lib/app/app';
+-	import { page } from '$app/stores';
+ 	import { ConfigSettings } from '$lib/app/config-settings';
+ 	import { setupLocalization } from '$lib/i18n/localization';
+ 	import '../routes/app.css';	
+@@ -9,22 +7,9 @@
+ 	export let params: Record<string, string> = {};
+ 
+ 	app.init();
+-	setupLocalization("nl");
++	setupLocalization("en");
+ 
+-	onMount(async () => {
+-		let configUrl = new URLSearchParams(window.location.search).get("config");
+-		// Look for name in URL that corresponds to a config name
+-		if (!configUrl) {
+-			if ($page.params.config) {
+-				const response = await fetch(process.env.CONFIG_SERVER_URL + `/overview?mode=dt&q=${$page.params.config}`);
+-				if (response.ok) {
+-					const responseJson = await response.json();
+-					configUrl = responseJson[0].url;
+-				}
+-			}
+-		}
+-		app.configSettings.set(new ConfigSettings(configUrl ?? (process.env.CONFIG_URL ?? "")));
+-	})
++	app.configSettings.set(new ConfigSettings(process.env.CONFIG_URL ?? ""));
+ 	
+ </script>
+ 
+diff --git a/vite.config.ts b/vite.config.ts
+index a95e0c8..ec000fa 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -9,14 +9,15 @@ export default defineConfig(({ command, mode }) => {
+   // Load env file based on `mode` in the current working directory and append to process.env
+   // Set the third parameter to '' to load all env regardless of the `VITE_` prefix.
+   process.env = {...process.env, ...loadEnv(mode, process.cwd(), '')};
+-  const cesiumBaseUrl = `${process.env.APP_URL}/Cesium`
++  const publicPath = new URL(process.env.APP_URL!).pathname;
++  const cesiumBaseUrl = `${publicPath}/Cesium`;
+ 
+   return {
+       define: {
+         // This is the base url for static files that CesiumJS needs to load.
+         // Set to an empty string to place the files at the site's root path
+         CESIUM_BASE_URL: JSON.stringify(cesiumBaseUrl),
+-        "process.env": process.env
++        "process.env": { APP_URL: publicPath, CONFIG_URL: process.env.CONFIG_URL ?? "", CONFIG_SERVER_URL: "" }
+       },
+       plugins: [
+         sveltekit(),
