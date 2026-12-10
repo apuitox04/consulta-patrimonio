@@ -1,4 +1,4 @@
-# Consulta de obra
+# GROUNDSTATE
 
 Plataforma estática para revisar modelos de distintos trabajos con sus fotografías de campo. Funciona en GitHub Pages o en un servidor HTTP local. Cada proyecto conserva sus vistas y observaciones. El GLB debe ser autocontenido y compatible con el cargador glTF 2.0 incluido. La cámara usa las coordenadas de la escena glTF, con Y hacia arriba.
 
@@ -32,7 +32,7 @@ Con el caso abierto, **Emplazamiento** lleva a la ortofoto y a la parcela catast
 
 Un enlace compartido abre primero la portada del proyecto: nombre, fotografía de portada, número de estaciones y documentos y el avance de la descarga. Al terminar ofrece **Explorar el modelo** e **Iniciar visita**. Los enlaces que ya llevan una vista o una observación entran directamente en ella.
 
-`proyecto.json` admite dos claves opcionales para la presentación. `summary` es un texto breve que se muestra en la portada. `brand` sustituye el nombre de la cabecera y, si se indica, el icono por un logotipo PNG, JPEG o WebP de la carpeta del proyecto.
+`proyecto.json` admite dos claves opcionales para la presentación. `summary` es un texto breve que se muestra en la portada. `brand` muestra el nombre y el logotipo opcional del proyecto junto a la marca de GROUNDSTATE. El logotipo puede ser PNG, JPEG o WebP y se toma de la carpeta del proyecto.
 
 ```json
 { "summary": "Levantamiento y modelo del edificio.", "brand": {"name": "Estudio", "logo": "marca/logo.png"} }

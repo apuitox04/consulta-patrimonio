@@ -11,6 +11,9 @@ header{background:var(--bg);border-bottom:1px solid var(--line)}
 header button{border-radius:8px;color:var(--muted)}
 header button:hover{color:var(--text);background:var(--panel2)}
 header #projects{color:var(--text)}
+#projectBrand:not([hidden]){display:inline-flex;align-items:center;gap:6px;padding-inline-start:10px;border-inline-start:1px solid var(--line);min-width:0;color:var(--muted);font-size:12px}
+#projectBrandName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width: 760px){#projectBrand:not([hidden]){display:none}}
 header strong{font-weight:600}
 header #shareView{background:var(--blue);border:1px solid #3d7fc4;color:#fff}
 header #shareView:hover{background:#337bc6}
