@@ -21,14 +21,23 @@ function status(msg,ratio){
 // Marca del proyecto: nombre y logotipo opcionales declarados en proyecto.json.
 let brandURL=null,brandOf=null,welcomeURL=null;
 async function applyBrand(source){
-  if(brandOf===source)return;brandOf=source;const brand=source.manifest.brand||{};
-  const name=typeof brand.name==='string'&&brand.name.trim()?brand.name.trim():'Consulta BIM';
-  document.querySelector('#projects b').textContent=name;el('welcomeBrand').textContent=name;
-  if(brandURL){URL.revokeObjectURL(brandURL);brandURL=null}el('brandLogo').hidden=true;el('brandIcon').removeAttribute('hidden');
+  if(brandOf===source)return;
+  brandOf=source;
+  document.title='GROUNDSTATE · '+source.manifest.name;
+  const brand=source.manifest.brand||{};
+  const projectName=typeof brand.name==='string'?brand.name.trim():'';
+  const projectBrand=el('projectBrand'),logo=el('brandLogo');
+  el('projectBrandName').textContent=projectName;
+  projectBrand.hidden=!projectName;
+  logo.hidden=true;logo.removeAttribute('src');
+  if(brandURL){URL.revokeObjectURL(brandURL);brandURL=null}
   if(typeof brand.logo!=='string')return;
-  try{const bytes=await source.read(brand.logo);if(brandOf!==source)return;
-    brandURL=URL.createObjectURL(new Blob([bytes]));el('brandLogo').src=brandURL;el('brandLogo').hidden=false;el('brandIcon').setAttribute('hidden','')}
-  catch{/* El nombre basta cuando el logotipo no está disponible. */}
+  try{
+    const bytes=await source.read(brand.logo);if(brandOf!==source)return;
+    brandURL=URL.createObjectURL(new Blob([bytes]));
+    logo.src=brandURL;logo.alt=projectName?'':'Marca del proyecto';
+    logo.hidden=false;projectBrand.hidden=false;
+  }catch{/* La marca del proyecto puede mostrarse con su nombre. */}
 }
 function fact(count,label){const li=document.createElement('li'),b=document.createElement('b');b.textContent=count;li.append(b,label);el('welcomeFacts').append(li)}
 // Portada que presenta el proyecto mientras se descarga el modelo.
@@ -464,7 +473,7 @@ async function start(){
       closeWelcome();
       const views=shared.manifest.views.filter(v=>v.photo);
       if(views.length){
-        el('name').textContent=shared.manifest.name;el('siteMap').hidden=!isMaluendaLink();
+        el('name').textContent=shared.manifest.name;el('siteMap').hidden=!isMaluendaLink();applyBrand(shared);
         guide.install(shared,false);el('viewStatus').textContent='Fotografías de campo';el('fallback').hidden=false;el('canvas').hidden=true;
         el('fallbackViews').replaceChildren(...views.map((v,i)=>new Option(v.name,i)));
         const first=views.findIndex(v=>v.name===params.get('vista'));el('fallbackViews').selectedIndex=Math.max(0,first);
