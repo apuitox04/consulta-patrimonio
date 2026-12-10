@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Emplazamiento · Torre Albarrana de Maluenda</title>
+  <link rel="icon" href="leia/favicon.ico">
+  <link rel="stylesheet" href="emplazamiento.css">
+  <script type="module" src="enlace.js"></script>
+</head>
+<body>
+  <main>
+    <header class="project-bar">
+      <div class="heading">
+        <p>Consulta BIM <span aria-hidden="true">/</span> Emplazamiento</p>
+        <h1>Torre Albarrana de Maluenda</h1>
+      </div>
+      <button id="openVisit" class="primary" type="button">Abrir visita BIM <span aria-hidden="true">→</span></button>
+    </header>
+    <section class="map" aria-label="Mapa del emplazamiento">
+      <div class="map-head">
+        <h2>Parcela y entorno</h2>
+        <span><i aria-hidden="true"></i> Parcela catastral</span>
+      </div>
+      <iframe id="leia" title="Leia · Ortofoto y parcela catastral de Maluenda" referrerpolicy="no-referrer"></iframe>
+      <noscript><p>Activa JavaScript para abrir el mapa de Leia.</p></noscript>
+      <footer>
+        <a href="https://pnoa.ign.es/web/portal/pnoa-imagen/ortofotos-pnoa-maxima-actualidad" target="_blank" rel="noopener noreferrer">Ortofoto PNOA · CC BY 4.0 scne.es</a>
+        <a href="https://www.idee.es/csw-codsi-idee/srv/api/records/ES_SDGC_CP_WFS" target="_blank" rel="noopener noreferrer">Dirección General del Catastro · INSPIRE · CC BY 4.0</a>
+        <a href="https://github.com/leia-project/viewer" target="_blank" rel="noopener noreferrer">Visor Leia</a>
+      </footer>
+    </section>
+  </main>
+  <dialog id="reviewDialog" aria-labelledby="reviewTitle">
+    <h2 id="reviewTitle">Abrir la visita BIM</h2>
+    <p>Usa el enlace privado de revisión de Maluenda.</p>
+    <form id="reviewForm">
+      <label for="reviewLink">Enlace de revisión</label>
+      <input id="reviewLink" type="password" autocomplete="off" spellcheck="false" required>
+      <p id="reviewError" role="alert" hidden>Comprueba que el enlace completo corresponde al caso de Maluenda.</p>
+      <div class="actions">
+        <button id="closeReview" type="button">Cancelar</button>
+        <button class="primary" type="submit">Abrir visita</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

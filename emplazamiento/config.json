@@ -1,0 +1,133 @@
+{
+  "name": "Emplazamiento de la Torre Albarrana de Maluenda",
+  "viewer": {
+    "title": "Maluenda",
+    "subTitle": "Emplazamiento de la torre",
+    "startPosition": {
+      "x": -1.617367474,
+      "y": 41.290213051,
+      "z": 245,
+      "heading": 0,
+      "pitch": -89.9,
+      "duration": 0
+    },
+    "startCameraMode3D": true
+  },
+  "layers": [
+    {
+      "id": "pnoa",
+      "type": "wmts",
+      "title": "Ortofoto PNOA",
+      "attribution": "PNOA Máxima Actualidad · CC BY 4.0 scne.es",
+      "isBackground": true,
+      "defaultAddToManager": true,
+      "defaultOn": true,
+      "settings": {
+        "url": "https://www.ign.es/wmts/pnoa-ma",
+        "featureName": "OI.OrthoimageCoverage",
+        "contentType": "image/jpeg",
+        "tileMatrixSetID": "GoogleMapsCompatible",
+        "matrixids": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20"
+        ]
+      },
+      "groupId": ""
+    },
+    {
+      "id": "parcela",
+      "type": "geojson",
+      "title": "Parcela catastral",
+      "attribution": "Dirección General del Catastro · INSPIRE · CC BY 4.0",
+      "isBackground": false,
+      "defaultAddToManager": true,
+      "defaultOn": true,
+      "transparent": true,
+      "opacity": 35,
+      "settings": {
+        "url": "/consulta-patrimonio/emplazamiento/parcela.geojson",
+        "clampToGround": true,
+        "style": {
+          "stroke": "#f4c56c",
+          "fill": "#f4c56c"
+        }
+      },
+      "groupId": ""
+    }
+  ],
+  "tools": [
+    {
+      "id": "layermanager",
+      "enabled": true,
+      "settings": {
+        "alias": "Capas",
+        "position": 1
+      }
+    },
+    {
+      "id": "bookmarks",
+      "enabled": true,
+      "settings": {
+        "alias": "Vistas",
+        "position": 2,
+        "bookmarks": [
+          {
+            "title": "Parcela y torre",
+            "description": "Vista próxima de la parcela catastral.",
+            "x": -1.617367474,
+            "y": 41.290213051,
+            "z": 245,
+            "heading": 0,
+            "pitch": -90,
+            "duration": 0
+          },
+          {
+            "title": "Entorno de Maluenda",
+            "description": "Relación de la torre con el núcleo de Maluenda.",
+            "x": -1.617367474,
+            "y": 41.290213051,
+            "z": 800,
+            "heading": 0,
+            "pitch": -90,
+            "duration": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "cesium",
+      "enabled": true,
+      "settings": {
+        "alias": "Mapa",
+        "terrainProviders": [
+          {
+            "title": "Elipsoide"
+          }
+        ],
+        "enableDragDropFiles": false,
+        "lighting": false,
+        "showLoadingWidget": true
+      }
+    }
+  ],
+  "groups": []
+}

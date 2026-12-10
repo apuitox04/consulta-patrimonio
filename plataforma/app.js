@@ -49,6 +49,14 @@ function closeWelcome(){
   if(welcomeURL){URL.revokeObjectURL(welcomeURL);welcomeURL=null}
 }
 el('enterModel').onclick=closeWelcome;el('enterTour').onclick=()=>{closeWelcome();selectView(0)};
+const isMaluendaLink=()=> (new URLSearchParams(location.search).get('p')||'torre')==='torre';
+el('siteMap').onclick=()=>{
+  const key=location.hash.slice(1).split('~')[0];
+  if(!isMaluendaLink()||!/^[A-Za-z0-9_-]{22}$/.test(key))return;
+  const destination=new URL('../emplazamiento/',location.href);
+  destination.hash=key;
+  location.assign(destination);
+};
 function errorText(e){return e.name==='QuotaExceededError'?'El navegador no tiene espacio para guardar este proyecto.':e.message||'No se pudo completar la operación.'}
 function clearPhoto(){compareFrames(false);picture++;showing=false;el('image').removeAttribute('src');el('reference').hidden=true;el('photo').textContent='Ver fotografía';el('photo').setAttribute('aria-pressed','false');if(photoURL)URL.revokeObjectURL(photoURL);photoURL=null}
 async function showPhoto(){
@@ -347,7 +355,7 @@ async function openProject(source,newRecord=null){
     elements?.dispose();measuring=false;measured=[];el('measureBar').hidden=true;el('measure').setAttribute('aria-pressed','false');el('ghost').setAttribute('aria-pressed','false');el('theme').value='';el('legend').hidden=true;el('fallback').hidden=true;el('canvas').hidden=false;active=source;scene.install(model);elements=new Elements(model,scene);layers.populate(elements.items.values());hiddenItems=new Set();themeGet=null;themeHidden=new Set();el('backing').hidden=!elements.items.size;el('themeBacking').disabled=![...elements.items.values()].some(i=>Object.values(i.record.fields||{}).some(f=>f?.condition));el('lightTurn').value=129;el('lightPower').value=2;scene.light(129,2);panel(!matchMedia('(max-width:760px)').matches);el('cameraTools').hidden=false;el('grid').setAttribute('aria-pressed','false');el("downloadModel").hidden=!source.manifest.presentation?.length;el('name').textContent=source.manifest.name;applyBrand(source);el('station').replaceChildren(new Option('Vista general','-1'));
     source.manifest.views.forEach((v,i)=>el('station').add(new Option(v.name,String(i))));
     el('toolbar').hidden=false;el('notes').disabled=false;el('inventory').disabled=false;el('resetAll').disabled=false;{let seen=false;try{seen=!!localStorage.getItem('consulta-pista')}catch{}el('hint').hidden=seen}tour(false);el('station').disabled=false;el('station').add(new Option('Sección','-2'));
-    linkedPin=null;setPinning(false);guide.install(source,true);el('shareView').hidden=source!==shared;selectView(-1);refreshPins().catch(()=>{});el('catalog').close();document.body.dataset.ready='true';
+    linkedPin=null;setPinning(false);guide.install(source,true);el('shareView').hidden=source!==shared;el('siteMap').hidden=source!==shared||!isMaluendaLink();selectView(-1);refreshPins().catch(()=>{});el('catalog').close();document.body.dataset.ready='true';
   }catch(e){if(model&&model!==scene?.root)scene.dispose(model);if(id===build){status(active?'':errorText(e));throw e}}
 }
 function button(parent,text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
@@ -456,7 +464,7 @@ async function start(){
       closeWelcome();
       const views=shared.manifest.views.filter(v=>v.photo);
       if(views.length){
-        el('name').textContent=shared.manifest.name;
+        el('name').textContent=shared.manifest.name;el('siteMap').hidden=!isMaluendaLink();
         guide.install(shared,false);el('viewStatus').textContent='Fotografías de campo';el('fallback').hidden=false;el('canvas').hidden=true;
         el('fallbackViews').replaceChildren(...views.map((v,i)=>new Option(v.name,i)));
         const first=views.findIndex(v=>v.name===params.get('vista'));el('fallbackViews').selectedIndex=Math.max(0,first);
